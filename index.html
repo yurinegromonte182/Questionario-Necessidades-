@@ -1,0 +1,2761 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Questionário Habitacional · Campo</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 14L12 31h6v18h10V37h8v12h10V31h6L32 14z' fill='%2322c55e'/%3E%3C/svg%3E" />
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-2: #f1f5f9;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #cbd5e1;
+      --primary: #0f172a;
+      --primary-hover: #1e293b;
+      --accent: #2563eb;
+      --sair: #dc2626;
+      --sair-bg: #fef2f2;
+      --ficar: #16a34a;
+      --ficar-bg: #f0fdf4;
+      --duvida: #ca8a04;
+      --duvida-fill: #eab308;
+      --duvida-bg: #fefce8;
+      --draft: #64748b;
+      --draft-bg: #f1f5f9;
+      --radius: 14px;
+      --shadow: 0 4px 16px rgba(15, 23, 42, 0.12);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      overflow: hidden;
+    }
+
+    .app-shell {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      width: 100%;
+    }
+
+    /* Header */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 10px 14px;
+      background: var(--primary);
+      color: #fff;
+      min-height: 54px;
+      z-index: 20;
+    }
+
+    .topbar-title {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .topbar-title h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .topbar-sub {
+      font-size: 11px;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #22c55e;
+      display: inline-block;
+    }
+
+    .status-dot.offline {
+      background: #f59e0b;
+    }
+
+    .icon-btn {
+      background: rgba(255,255,255,0.12);
+      color: #fff;
+      border: 0;
+      border-radius: 10px;
+      min-width: 40px;
+      height: 40px;
+      padding: 0 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+    }
+
+    .icon-btn:active { opacity: 0.8; }
+
+    /* Views */
+    .main-content {
+      flex: 1;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .view {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      background: var(--bg);
+    }
+
+    .view.active {
+      display: flex;
+    }
+
+    /* Map View */
+    #view-map {
+      overflow: hidden;
+    }
+
+    #map-canvas {
+      width: 100%;
+      height: 100%;
+      background: #1e293b;
+    }
+
+    .map-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 24px;
+      text-align: center;
+      background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
+      color: #f8fafc;
+      gap: 14px;
+    }
+
+    .map-fallback.hidden {
+      display: none;
+    }
+
+    .map-fallback h2 {
+      margin: 0;
+      font-size: 19px;
+    }
+
+    .map-fallback p {
+      margin: 0;
+      font-size: 14px;
+      color: #cbd5e1;
+      max-width: 340px;
+      line-height: 1.45;
+    }
+
+    .map-legend {
+      position: absolute;
+      top: 12px;
+      left: 12px;
+      background: rgba(255,255,255,0.96);
+      border-radius: 12px;
+      padding: 8px 12px;
+      box-shadow: var(--shadow);
+      z-index: 5;
+      font-size: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      min-width: 132px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-weight: 600;
+    }
+
+    .legend-label {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      box-shadow: 0 0 0 1px rgba(0,0,0,0.25);
+      flex-shrink: 0;
+    }
+
+    .dot.sair { background: var(--sair); }
+    .dot.ficar { background: var(--ficar); }
+    .dot.duvida { background: var(--duvida-fill); }
+    .dot.draft { background: var(--draft); }
+
+    .map-tools {
+      position: absolute;
+      top: 12px;
+      right: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      z-index: 5;
+    }
+
+    .map-chip {
+      background: rgba(255,255,255,0.96);
+      color: var(--text);
+      border: 1px solid rgba(15,23,42,0.12);
+      border-radius: 10px;
+      padding: 9px 11px;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: var(--shadow);
+      cursor: pointer;
+    }
+
+    .map-actions {
+      position: absolute;
+      left: 12px;
+      right: 12px;
+      bottom: 14px;
+      display: flex;
+      gap: 10px;
+      z-index: 6;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      min-height: 48px;
+      padding: 0 18px;
+      border-radius: 12px;
+      border: 1px solid transparent;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: transform 0.06s ease, opacity 0.15s ease;
+    }
+
+    .btn:active { transform: scale(0.98); }
+    .btn:disabled { opacity: 0.45; cursor: not-allowed; }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #fff;
+      box-shadow: var(--shadow);
+    }
+
+    .btn-dark {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-secondary {
+      background: var(--surface);
+      color: var(--text);
+      border-color: var(--border);
+    }
+
+    .btn-danger {
+      background: var(--sair);
+      color: #fff;
+    }
+
+    .btn-success {
+      background: var(--ficar);
+      color: #fff;
+    }
+
+    .btn-sm {
+      min-height: 38px;
+      padding: 0 12px;
+      font-size: 13px;
+      border-radius: 10px;
+    }
+
+    .btn-block {
+      width: 100%;
+    }
+
+    /* Bottom Nav */
+    .bottom-nav {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      padding-bottom: var(--safe-bottom);
+      z-index: 20;
+    }
+
+    .nav-btn {
+      background: none;
+      border: 0;
+      padding: 8px 4px;
+      min-height: 58px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 3px;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .nav-btn.active {
+      color: var(--accent);
+    }
+
+    .nav-icon {
+      font-size: 19px;
+      line-height: 1;
+    }
+
+    /* Cards & Forms */
+    .container {
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      padding-bottom: 28px;
+      max-width: 720px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 14px;
+      box-shadow: 0 1px 4px rgba(15,23,42,0.04);
+    }
+
+    .card h2, .card h3 {
+      margin: 0 0 8px 0;
+    }
+
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .field:last-child {
+      margin-bottom: 0;
+    }
+
+    label.field-label {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--text);
+    }
+
+    .field-hint {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: -2px;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="search"],
+    input[type="password"],
+    select,
+    textarea {
+      width: 100%;
+      min-height: 44px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 15px;
+      color: var(--text);
+      font-family: inherit;
+    }
+
+    textarea {
+      min-height: 76px;
+      resize: vertical;
+    }
+
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.14);
+    }
+
+    /* Option Pills (Radio / Checkbox) */
+    .options-grid {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .option-chip {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 14px;
+      min-height: 44px;
+      border-radius: 10px;
+      border: 1.5px solid var(--border);
+      background: #fff;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .option-chip input {
+      width: 18px;
+      height: 18px;
+      margin: 0;
+      accent-color: var(--accent);
+    }
+
+    .option-chip.selected {
+      border-color: var(--accent);
+      background: #eff6ff;
+      color: #1d4ed8;
+    }
+
+    /* Final Status Cards */
+    .final-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .final-card {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 14px;
+      border-radius: 12px;
+      border: 2px solid var(--border);
+      background: #fff;
+      cursor: pointer;
+      text-align: left;
+      width: 100%;
+    }
+
+    .final-card .dot {
+      width: 22px;
+      height: 22px;
+    }
+
+    .final-card strong {
+      display: block;
+      font-size: 16px;
+      color: var(--text);
+    }
+
+    .final-card span {
+      font-size: 12px;
+      color: var(--muted);
+    }
+
+    .final-card.selected-SAIR {
+      border-color: var(--sair);
+      background: var(--sair-bg);
+    }
+
+    .final-card.selected-FICAR {
+      border-color: var(--ficar);
+      background: var(--ficar-bg);
+    }
+
+    .final-card.selected-DUVIDA {
+      border-color: var(--duvida-fill);
+      background: var(--duvida-bg);
+    }
+
+    /* Questionnaire Progress */
+    .quiz-header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 14px;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+    }
+
+    .quiz-meta {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 6px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      background: var(--accent);
+      transition: width 0.2s ease;
+    }
+
+    .quiz-footer {
+      display: flex;
+      gap: 10px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      position: sticky;
+      bottom: 0;
+      z-index: 10;
+    }
+
+    .quiz-footer .btn {
+      flex: 1;
+    }
+
+    /* Location Picker Map */
+    #picker-map {
+      width: 100%;
+      height: 290px;
+      border-radius: 12px;
+      overflow: hidden;
+      background: #1e293b;
+      border: 1.5px solid var(--border);
+    }
+
+    .picker-map-offline {
+      height: 140px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 14px;
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      font-size: 13px;
+      gap: 6px;
+    }
+
+    .coords-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      background: var(--surface-2);
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 13px;
+    }
+
+    .coords-box strong {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    /* Household rows */
+    .member-row {
+      display: grid;
+      grid-template-columns: 32px 1fr 1.3fr;
+      gap: 8px;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+
+    .member-idx {
+      font-weight: 700;
+      font-size: 13px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .age-summary {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .stat-pill {
+      background: var(--surface-2);
+      border-radius: 10px;
+      padding: 8px;
+      text-align: center;
+    }
+
+    .stat-pill strong {
+      display: block;
+      font-size: 18px;
+    }
+
+    .stat-pill span {
+      font-size: 11px;
+      color: var(--muted);
+      font-weight: 600;
+    }
+
+    /* List View */
+    .filter-row {
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+
+    .filter-pill {
+      border: 1.5px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .filter-pill.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .house-item {
+      display: flex;
+      align-items: flex-start;
+      gap: 12px;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      cursor: pointer;
+    }
+
+    .house-item-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .house-item-title {
+      font-weight: 700;
+      font-size: 15px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .house-item-sub {
+      font-size: 13px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      margin-top: 2px;
+    }
+
+    .house-item-meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 6px;
+      align-items: center;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 3px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .badge-SAIR { background: var(--sair-bg); color: var(--sair); }
+    .badge-FICAR { background: var(--ficar-bg); color: var(--ficar); }
+    .badge-DUVIDA { background: var(--duvida-bg); color: #854d0e; }
+    .badge-DRAFT { background: var(--draft-bg); color: var(--draft); }
+
+    /* Modal / Bottom Sheet */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.55);
+      z-index: 50;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 640px;
+      max-height: 88dvh;
+      background: #fff;
+      border-radius: 18px 18px 0 0;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 -8px 30px rgba(0,0,0,0.2);
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .modal-header h2 {
+      margin: 0;
+      font-size: 17px;
+    }
+
+    .modal-body {
+      padding: 14px 16px;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      flex: 1;
+    }
+
+    .modal-footer {
+      display: flex;
+      gap: 8px;
+      padding: 12px 16px;
+      border-top: 1px solid var(--border);
+      background: var(--bg);
+      padding-bottom: calc(12px + var(--safe-bottom));
+    }
+
+    .detail-group {
+      margin-bottom: 14px;
+      padding-bottom: 12px;
+      border-bottom: 1px solid var(--surface-2);
+    }
+
+    .detail-group:last-child {
+      border-bottom: 0;
+    }
+
+    .detail-group h4 {
+      margin: 0 0 8px 0;
+      font-size: 13px;
+      text-transform: uppercase;
+      color: var(--accent);
+      letter-spacing: 0.03em;
+    }
+
+    .detail-kv {
+      display: grid;
+      grid-template-columns: 120px 1fr;
+      gap: 6px;
+      font-size: 13px;
+      margin-bottom: 5px;
+    }
+
+    .detail-k {
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .alert {
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      line-height: 1.4;
+      background: #eff6ff;
+      color: #1e40af;
+      border: 1px solid #bfdbfe;
+    }
+
+    .alert-warn {
+      background: #fffbeb;
+      color: #92400e;
+      border-color: #fde68a;
+    }
+
+    .alert-ok {
+      background: #f0fdf4;
+      color: #166534;
+      border-color: #bbf7d0;
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      left: 50%;
+      bottom: 76px;
+      transform: translateX(-50%) translateY(20px);
+      background: #0f172a;
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      z-index: 90;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      max-width: 90vw;
+      text-align: center;
+      box-shadow: var(--shadow);
+    }
+
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 36px 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-title">
+        <h1 id="topbar-heading">Mapa de Campo</h1>
+        <div class="topbar-sub">
+          <span class="status-dot" id="net-dot"></span>
+          <span id="net-label">Online</span>
+          <span id="autosave-label"></span>
+        </div>
+      </div>
+      <div style="display:flex;gap:6px;">
+        <button class="icon-btn" id="btn-open-settings" title="Configurações">⚙️</button>
+      </div>
+    </header>
+
+    <main class="main-content">
+      <!-- MAP VIEW -->
+      <section class="view active" id="view-map">
+        <div id="map-canvas"></div>
+        <div class="map-fallback hidden" id="map-fallback">
+          <h2>Satélite indisponível</h2>
+          <p id="map-fallback-msg">Configure a chave da API do Google Maps para ver o mapa em satélite. Você ainda pode cadastrar casas e capturar o GPS offline.</p>
+          <button class="btn btn-primary btn-sm" id="btn-fallback-key">Configurar chave do Google Maps</button>
+        </div>
+
+        <div class="map-legend" id="map-legend">
+          <div class="legend-row">
+            <span class="legend-label"><span class="dot sair"></span> Sair</span>
+            <span id="count-sair">0</span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-label"><span class="dot ficar"></span> Ficar</span>
+            <span id="count-ficar">0</span>
+          </div>
+          <div class="legend-row">
+            <span class="legend-label"><span class="dot duvida"></span> Dúvida</span>
+            <span id="count-duvida">0</span>
+          </div>
+          <div class="legend-row" style="border-top:1px solid #e2e8f0;padding-top:4px;color:#475569;">
+            <span>Total</span>
+            <span id="count-total">0</span>
+          </div>
+        </div>
+
+        <div class="map-tools">
+          <button class="map-chip" id="btn-toggle-maptype" title="Alternar satélite/híbrido">Híbrido</button>
+          <button class="map-chip" id="btn-my-location" title="Ir para meu GPS">📍 GPS</button>
+        </div>
+
+        <div class="map-actions">
+          <button class="btn btn-primary" style="flex:1.4;" id="btn-new-house">＋ Nova casa</button>
+          <button class="btn btn-dark" style="flex:1;" id="btn-map-export">Exportar</button>
+        </div>
+      </section>
+
+      <!-- LIST VIEW -->
+      <section class="view" id="view-list">
+        <div class="container">
+          <input type="search" id="list-search" placeholder="Buscar por nome ou endereço..." />
+          <div class="filter-row" id="list-filters">
+            <button class="filter-pill active" data-filter="ALL">Todos (<span id="f-all">0</span>)</button>
+            <button class="filter-pill" data-filter="FINAL">Finalizadas (<span id="f-final">0</span>)</button>
+            <button class="filter-pill" data-filter="DRAFT">Rascunhos (<span id="f-draft">0</span>)</button>
+            <button class="filter-pill" data-filter="SAIR">Sair</button>
+            <button class="filter-pill" data-filter="FICAR">Ficar</button>
+            <button class="filter-pill" data-filter="DUVIDA">Dúvida</button>
+          </div>
+          <div id="list-container" style="display:flex;flex-direction:column;gap:8px;"></div>
+        </div>
+      </section>
+
+      <!-- EXPORT & BACKUP VIEW -->
+      <section class="view" id="view-export">
+        <div class="container">
+          <div class="card">
+            <h3>Resumo dos dados no aparelho</h3>
+            <div class="age-summary">
+              <div class="stat-pill">
+                <strong id="exp-final">0</strong>
+                <span>Pontos (SHP)</span>
+              </div>
+              <div class="stat-pill">
+                <strong id="exp-draft">0</strong>
+                <span>Rascunhos</span>
+              </div>
+              <div class="stat-pill">
+                <strong id="exp-all">0</strong>
+                <span>Total JSON</span>
+              </div>
+            </div>
+            <p class="field-hint" style="margin-top:10px;">
+              Limpar os dados do navegador apaga tudo. Exporte uma cópia em JSON ao final de cada dia de campo.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>Exportar arquivos</h3>
+            <div style="display:flex;flex-direction:column;gap:10px;">
+              <button class="btn btn-primary btn-block" id="btn-export-shp">📦 Baixar Shapefile (.zip · UTF-8)</button>
+              <button class="btn btn-dark btn-block" id="btn-export-json">💾 Baixar Backup completo (.json)</button>
+              <button class="btn btn-secondary btn-block" id="btn-export-csv">📄 Baixar Planilha (.csv)</button>
+            </div>
+            <p class="field-hint" style="margin-top:10px;">
+              O Shapefile exporta apenas casas com a pergunta final respondida (<code>SAIR</code>, <code>FICAR</code> ou <code>DUVIDA</code>) em WGS 84 (EPSG:4326) com arquivo <code>.cpg</code> UTF-8 para acentos no QGIS.
+            </p>
+          </div>
+
+          <div class="card">
+            <h3>Importar backup (juntar celulares)</h3>
+            <p class="field-hint" style="margin-bottom:10px;">
+              Selecione um arquivo <code>.json</code> exportado de outro aparelho. Registros com o mesmo ID não são duplicados (mantém a versão mais recente).
+            </p>
+            <input type="file" id="import-json-input" accept=".json,application/json" style="display:none;" />
+            <button class="btn btn-secondary btn-block" id="btn-import-json">📥 Importar JSON</button>
+            <div id="import-result" class="alert alert-ok hidden" style="margin-top:10px;"></div>
+          </div>
+
+          <div class="card">
+            <h3>Camada de casas (opcional)</h3>
+            <p class="field-hint" style="margin-bottom:10px;">
+              Carregue um arquivo GeoJSON (ex.: Periferia Viva Sousa) como fundo do mapa. Ao tocar numa casa, o ponto é vinculado e o nome da comunidade é preenchido automaticamente.
+            </p>
+            <input type="file" id="import-geojson-input" accept=".geojson,.json,application/geo+json,application/json" style="display:none;" />
+            <div style="display:flex;gap:8px;">
+              <button class="btn btn-secondary btn-sm" style="flex:1;" id="btn-load-geojson">Carregar GeoJSON</button>
+              <button class="btn btn-secondary btn-sm" id="btn-clear-geojson">Remover</button>
+            </div>
+            <p class="field-hint" id="geojson-status" style="margin-top:8px;">Nenhuma camada carregada.</p>
+          </div>
+
+          <div class="alert alert-warn">
+            <strong>LGPD e privacidade:</strong> Este questionário coleta dados sensíveis (como religião e deficiência). Os dados ficam salvos somente neste aparelho. Nunca publique arquivos de dados junto com o repositório do site.
+          </div>
+        </div>
+      </section>
+
+      <!-- QUESTIONNAIRE VIEW -->
+      <section class="view" id="view-quiz">
+        <div class="quiz-header">
+          <div class="quiz-meta">
+            <span id="quiz-step-label">Seção 1 de 8</span>
+            <span id="quiz-badge">Rascunho</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="quiz-progress" style="width:12%;"></div>
+          </div>
+        </div>
+
+        <div class="container" id="quiz-body"></div>
+
+        <div class="quiz-footer">
+          <button class="btn btn-secondary" id="btn-quiz-back">Voltar</button>
+          <button class="btn btn-primary" id="btn-quiz-next">Avançar</button>
+        </div>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" id="bottom-nav">
+      <button class="nav-btn active" data-view="map">
+        <span class="nav-icon">🗺️</span>
+        <span>Mapa</span>
+      </button>
+      <button class="nav-btn" data-view="list">
+        <span class="nav-icon">📋</span>
+        <span>Lista</span>
+      </button>
+      <button class="nav-btn" data-view="export">
+        <span class="nav-icon">📦</span>
+        <span>Exportar</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- HOUSE DETAIL MODAL -->
+  <div class="modal-backdrop" id="modal-detail">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2 id="detail-title">Ficha da casa</h2>
+        <button class="btn btn-secondary btn-sm" id="btn-close-detail">Fechar</button>
+      </div>
+      <div class="modal-body" id="detail-body"></div>
+      <div class="modal-footer">
+        <button class="btn btn-danger btn-sm" id="btn-detail-delete">Excluir</button>
+        <button class="btn btn-secondary btn-sm" id="btn-detail-map">Ver no mapa</button>
+        <button class="btn btn-primary btn-sm" style="flex:1;" id="btn-detail-edit">Editar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- SETTINGS MODAL -->
+  <div class="modal-backdrop" id="modal-settings">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <h2>Configurações</h2>
+        <button class="btn btn-secondary btn-sm" id="btn-close-settings">Fechar</button>
+      </div>
+      <div class="modal-body">
+        <div class="field">
+          <label class="field-label" for="input-api-key">Chave da API do Google Maps</label>
+          <p class="field-hint">
+            Salva apenas neste aparelho (não é enviada para o GitHub). Restrinja a chave no Google Cloud ao endereço do seu site publicado.
+          </p>
+          <input type="text" id="input-api-key" placeholder="AIza..." autocomplete="off" />
+        </div>
+        <div class="field">
+          <label class="field-label" for="input-default-center">Centro inicial do mapa (lat, lng)</label>
+          <p class="field-hint">Opcional. Ex.: <code>-6.7592, -38.2316</code> (Sousa - PB).</p>
+          <input type="text" id="input-default-center" placeholder="-6.7592, -38.2316" />
+        </div>
+        <div class="alert">
+          O GPS e o questionário funcionam mesmo sem internet ou sem chave do mapa. Quando a conexão voltar, o satélite e os pontos aparecem normalmente.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-secondary btn-sm" id="btn-clear-api-key">Limpar chave</button>
+        <button class="btn btn-primary btn-sm" style="flex:1;" id="btn-save-settings">Salvar e recarregar mapa</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <!-- Libraries via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
+
+  <script>
+    (() => {
+      'use strict';
+
+      // Optional: you can hardcode a restricted API key here for your published site.
+      const DEFAULT_GOOGLE_MAPS_API_KEY = '';
+      const DEFAULT_CENTER = { lat: -6.7592, lng: -38.2316 }; // Sousa - PB fallback
+
+      const STORAGE_KEYS = {
+        records: 'qh_records_v1',
+        apiKey: 'qh_gmaps_api_key',
+        center: 'qh_default_center',
+        geojson: 'qh_bg_geojson'
+      };
+
+      const STATUS_META = {
+        SAIR: { label: 'Quer sair da casa', short: 'Sair', color: '#dc2626' },
+        FICAR: { label: 'Quer ficar', short: 'Ficar', color: '#16a34a' },
+        DUVIDA: { label: 'Está em dúvida', short: 'Dúvida', color: '#eab308' }
+      };
+
+      const QUIZ_STEPS = [
+        'Localização',
+        'Consentimento e Identificação',
+        '1. Perfil da família',
+        '2. Rotina e hábitos',
+        '3. Ambientes',
+        '4. Moradia atual',
+        '5. Prioridades',
+        'Pergunta final'
+      ];
+
+      // App State
+      const state = {
+        records: [],
+        activeView: 'map',
+        filter: 'ALL',
+        search: '',
+        editing: null,
+        quizStep: 0,
+        detailId: null,
+        mapType: 'hybrid',
+        gmapsLoaded: false,
+        gmapsLoading: false,
+        mainMap: null,
+        mainMarkers: [],
+        bgGeoJsonData: null,
+        bgDataLayer: null,
+        pickerMap: null,
+        pickerMarker: null,
+        saveTimer: null
+      };
+
+      // Storage abstraction (localForage with localStorage fallback)
+      const db = {
+        async get(key) {
+          try {
+            if (window.localforage) {
+              const val = await window.localforage.getItem(key);
+              if (val !== null && val !== undefined) return val;
+            }
+          } catch (_) {}
+          try {
+            const raw = localStorage.getItem(key);
+            return raw ? JSON.parse(raw) : null;
+          } catch (_) {
+            return null;
+          }
+        },
+        async set(key, value) {
+          try {
+            if (window.localforage) {
+              await window.localforage.setItem(key, value);
+              return;
+            }
+          } catch (_) {}
+          try {
+            localStorage.setItem(key, JSON.stringify(value));
+          } catch (_) {
+            toast('Atenção: espaço insuficiente no navegador.');
+          }
+        }
+      };
+
+      // Utilities
+      function $(id) { return document.getElementById(id); }
+
+      function escapeHtml(str) {
+        return String(str ?? '')
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      function normalizeSearch(str) {
+        return String(str ?? '')
+          .toLowerCase()
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '');
+      }
+
+      function todayISO() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+      }
+
+      function formatDateBR(iso) {
+        if (!iso) return '';
+        const parts = iso.split('-');
+        if (parts.length !== 3) return iso;
+        return `${parts[2]}/${parts[1]}/${parts[0]}`;
+      }
+
+      function generateId() {
+        const d = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        const ts = `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}${pad(d.getHours())}${pad(d.getMinutes())}${pad(d.getSeconds())}`;
+        const rand = Math.random().toString(36).slice(2, 6).toUpperCase();
+        return `C-${ts}-${rand}`;
+      }
+
+      function toast(msg, ms = 2800) {
+        const el = $('toast');
+        el.textContent = msg;
+        el.classList.add('show');
+        clearTimeout(el._t);
+        el._t = setTimeout(() => el.classList.remove('show'), ms);
+      }
+
+      function getApiKey() {
+        return (localStorage.getItem(STORAGE_KEYS.apiKey) || DEFAULT_GOOGLE_MAPS_API_KEY || '').trim();
+      }
+
+      function getDefaultCenter() {
+        const raw = localStorage.getItem(STORAGE_KEYS.center);
+        if (raw) {
+          const [lat, lng] = raw.split(',').map(v => parseFloat(v.trim()));
+          if (Number.isFinite(lat) && Number.isFinite(lng)) return { lat, lng };
+        }
+        return DEFAULT_CENTER;
+      }
+
+      function blankRecord() {
+        const now = new Date().toISOString();
+        return {
+          id: generateId(),
+          data: todayISO(),
+          createdAt: now,
+          updatedAt: now,
+          lat: null,
+          lng: null,
+          gpsAccuracy: null,
+          linkedHouseId: '',
+          comunidade: '',
+          consentimento: false,
+          nome: '',
+          endereco: '',
+          // 1. Perfil
+          moradores: 1,
+          membros: [{ idade: '', genero: '' }],
+          prioritario: '',
+          quemPrioritario: [],
+          quemPrioritarioOutro: '',
+          maisFilhos: '',
+          // 2. Rotina
+          reuniao: [],
+          reuniaoOutro: '',
+          trabalhaCasa: '',
+          trabalhaCasaDetalhe: '',
+          visitas: '',
+          eletro: [],
+          eletroOutro: '',
+          animaisQtd: '',
+          animaisQuais: '',
+          // 3. Ambientes
+          quartos: '',
+          banheiro2: '',
+          cozinha: '',
+          servico: '',
+          guardar: [],
+          guardarOutro: '',
+          areaAberta: '',
+          // 4. Moradia atual
+          problema: [],
+          problemaOutro: '',
+          risco: [],
+          tipoCasa: '',
+          // 5. Prioridades
+          importante: [],
+          tradicao: '',
+          tradicaoQual: '',
+          objeto: '',
+          objetoQual: '',
+          // Final
+          status: '' // '', 'SAIR', 'FICAR', 'DUVIDA'
+        };
+      }
+
+      function computeAges(rec) {
+        const membros = Array.isArray(rec.membros) ? rec.membros : [];
+        let adultos = 0;
+        let criancas = 0;
+        for (const m of membros) {
+          if (m.idade === '' || m.idade === null || m.idade === undefined) continue;
+          const age = Number(m.idade);
+          if (!Number.isFinite(age) || age < 0) continue;
+          if (age >= 18) adultos++;
+          else criancas++;
+        }
+        return { adultos, criancas };
+      }
+
+      function joinList(arr, outro) {
+        const list = Array.isArray(arr) ? arr.filter(Boolean) : [];
+        if (outro && String(outro).trim()) list.push(String(outro).trim());
+        return list.join('; ');
+      }
+
+      function formatPerfil(rec) {
+        const membros = Array.isArray(rec.membros) ? rec.membros : [];
+        return membros
+          .map((m, i) => {
+            const age = m.idade !== '' && m.idade !== null && m.idade !== undefined ? `${m.idade}a` : '?';
+            const gen = m.genero || '?';
+            return `${i + 1}:${age}/${gen}`;
+          })
+          .join('; ');
+      }
+
+      function isFinal(rec) {
+        return rec.status === 'SAIR' || rec.status === 'FICAR' || rec.status === 'DUVIDA';
+      }
+
+      // Network indicator
+      function updateNetworkUI() {
+        const online = navigator.onLine;
+        $('net-dot').classList.toggle('offline', !online);
+        $('net-label').textContent = online ? 'Online' : 'Offline';
+      }
+      window.addEventListener('online', () => {
+        updateNetworkUI();
+        if (!state.gmapsLoaded && getApiKey()) loadGoogleMaps();
+        toast('Conexão restaurada.');
+      });
+      window.addEventListener('offline', () => {
+        updateNetworkUI();
+        toast('Sem internet. O GPS e o questionário continuam funcionando.');
+      });
+
+      // Persistence
+      async function loadData() {
+        const saved = await db.get(STORAGE_KEYS.records);
+        state.records = Array.isArray(saved) ? saved : [];
+        const savedGeo = await db.get(STORAGE_KEYS.geojson);
+        if (savedGeo) {
+          state.bgGeoJsonData = savedGeo;
+          updateGeoJsonStatus();
+        }
+        updateCounts();
+        renderList();
+      }
+
+      async function saveRecords() {
+        await db.set(STORAGE_KEYS.records, state.records);
+        updateCounts();
+      }
+
+      async function upsertEditingRecord(showIndicator = false) {
+        if (!state.editing) return;
+        state.editing.updatedAt = new Date().toISOString();
+        const idx = state.records.findIndex(r => r.id === state.editing.id);
+        if (idx >= 0) {
+          state.records[idx] = JSON.parse(JSON.stringify(state.editing));
+        } else {
+          state.records.push(JSON.parse(JSON.stringify(state.editing)));
+        }
+        await saveRecords();
+        if (showIndicator) {
+          $('autosave-label').textContent = '· Salvo';
+          clearTimeout(state.saveTimer);
+          state.saveTimer = setTimeout(() => { $('autosave-label').textContent = ''; }, 1800);
+        }
+      }
+
+      function updateCounts() {
+        const finals = state.records.filter(isFinal);
+        const drafts = state.records.filter(r => !isFinal(r));
+        const sair = finals.filter(r => r.status === 'SAIR').length;
+        const ficar = finals.filter(r => r.status === 'FICAR').length;
+        const duvida = finals.filter(r => r.status === 'DUVIDA').length;
+
+        $('count-sair').textContent = sair;
+        $('count-ficar').textContent = ficar;
+        $('count-duvida').textContent = duvida;
+        $('count-total').textContent = finals.length;
+
+        $('f-all').textContent = state.records.length;
+        $('f-final').textContent = finals.length;
+        $('f-draft').textContent = drafts.length;
+
+        $('exp-final').textContent = finals.length;
+        $('exp-draft').textContent = drafts.length;
+        $('exp-all').textContent = state.records.length;
+
+        renderMapMarkers();
+      }
+
+      // Navigation
+      function switchView(name) {
+        state.activeView = name;
+        document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+        $(`view-${name}`).classList.add('active');
+
+        document.querySelectorAll('.nav-btn').forEach(b => {
+          b.classList.toggle('active', b.dataset.view === name);
+        });
+
+        const showBottomNav = name !== 'quiz';
+        $('bottom-nav').classList.toggle('hidden', !showBottomNav);
+
+        const titles = {
+          map: 'Mapa de Campo',
+          list: 'Casas e Rascunhos',
+          export: 'Exportar e Backup',
+          quiz: 'Questionário'
+        };
+        $('topbar-heading').textContent = titles[name] || 'Questionário';
+
+        if (name === 'list') renderList();
+        if (name === 'map' && state.mainMap && window.google?.maps) {
+          setTimeout(() => {
+            google.maps.event.trigger(state.mainMap, 'resize');
+            renderMapMarkers();
+          }, 80);
+        }
+      }
+
+      // Google Maps Loader
+      function loadGoogleMaps() {
+        const key = getApiKey();
+        if (!key) {
+          showMapFallback('Configure a chave da API do Google Maps para ver o mapa em satélite. Você ainda pode cadastrar casas e capturar o GPS.');
+          return;
+        }
+        if (!navigator.onLine) {
+          showMapFallback('Sem conexão com a internet. O satélite do Google volta a carregar quando a conexão retornar, mas o GPS e o questionário funcionam normalmente.');
+          return;
+        }
+        if (state.gmapsLoaded && window.google?.maps) {
+          hideMapFallback();
+          initMainMap();
+          return;
+        }
+        if (state.gmapsLoading) return;
+        state.gmapsLoading = true;
+
+        window.__onGoogleMapsReady = () => {
+          state.gmapsLoading = false;
+          state.gmapsLoaded = true;
+          hideMapFallback();
+          initMainMap();
+          if (state.activeView === 'quiz' && state.quizStep === 0) {
+            renderPickerMap();
+          }
+        };
+
+        const old = document.getElementById('gmaps-script');
+        if (old) old.remove();
+
+        const script = document.createElement('script');
+        script.id = 'gmaps-script';
+        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=__onGoogleMapsReady&loading=async`;
+        script.async = true;
+        script.defer = true;
+        script.onerror = () => {
+          state.gmapsLoading = false;
+          showMapFallback('Não foi possível carregar o Google Maps. Verifique sua conexão e a restrição da chave de API.');
+        };
+        document.head.appendChild(script);
+      }
+
+      function showMapFallback(msg) {
+        $('map-fallback-msg').textContent = msg;
+        $('map-fallback').classList.remove('hidden');
+      }
+
+      function hideMapFallback() {
+        $('map-fallback').classList.add('hidden');
+      }
+
+      function makeMarkerIcon(color) {
+        return {
+          path: google.maps.SymbolPath.CIRCLE,
+          fillColor: color,
+          fillOpacity: 1,
+          strokeColor: '#ffffff',
+          strokeWeight: 2.5,
+          scale: 9
+        };
+      }
+
+      function initMainMap() {
+        if (!window.google?.maps) return;
+        const center = getDefaultCenter();
+        if (!state.mainMap) {
+          state.mainMap = new google.maps.Map($('map-canvas'), {
+            center,
+            zoom: 17,
+            mapTypeId: state.mapType,
+            mapTypeControl: false,
+            streetViewControl: false,
+            fullscreenControl: false,
+            rotateControl: false,
+            gestureHandling: 'greedy'
+          });
+        } else {
+          state.mainMap.setMapTypeId(state.mapType);
+        }
+        applyBgGeoJsonLayer();
+        renderMapMarkers();
+      }
+
+      function renderMapMarkers() {
+        if (!state.mainMap || !window.google?.maps) return;
+        state.mainMarkers.forEach(m => m.setMap(null));
+        state.mainMarkers = [];
+
+        const finals = state.records.filter(r => isFinal(r) && Number.isFinite(r.lat) && Number.isFinite(r.lng));
+        for (const rec of finals) {
+          const meta = STATUS_META[rec.status];
+          const marker = new google.maps.Marker({
+            position: { lat: rec.lat, lng: rec.lng },
+            map: state.mainMap,
+            title: rec.nome || rec.endereco || rec.id,
+            icon: makeMarkerIcon(meta.color)
+          });
+          marker.addListener('click', () => openDetail(rec.id));
+          state.mainMarkers.push(marker);
+        }
+      }
+
+      function applyBgGeoJsonLayer() {
+        if (!state.mainMap || !window.google?.maps) return;
+        if (state.bgDataLayer) {
+          state.bgDataLayer.setMap(null);
+          state.bgDataLayer = null;
+        }
+        if (!state.bgGeoJsonData) return;
+        try {
+          const layer = new google.maps.Data({ map: state.mainMap });
+          layer.addGeoJson(state.bgGeoJsonData);
+          layer.setStyle({
+            fillColor: '#38bdf8',
+            fillOpacity: 0.14,
+            strokeColor: '#38bdf8',
+            strokeWeight: 1.5
+          });
+          layer.addListener('click', (e) => {
+            const f = e.feature;
+            const props = {};
+            f.forEachProperty((val, key) => { props[key] = val; });
+            const houseId = props.id || props.ID || props.fid || props.FID || '';
+            const comunidade = props.comunidade || props.COMUNIDADE || props.bairro || props.BAIRRO || props.nome || '';
+            const latLng = e.latLng;
+            if (confirm(`Iniciar questionário vinculado a esta casa${comunidade ? ` (${comunidade})` : ''}?`)) {
+              startNewHouse({
+                lat: latLng.lat(),
+                lng: latLng.lng(),
+                linkedHouseId: String(houseId),
+                comunidade: String(comunidade)
+              });
+            }
+          });
+          state.bgDataLayer = layer;
+        } catch (err) {
+          console.error('GeoJSON error:', err);
+          toast('Não foi possível desenhar o GeoJSON no mapa.');
+        }
+      }
+
+      function updateGeoJsonStatus() {
+        if (!state.bgGeoJsonData) {
+          $('geojson-status').textContent = 'Nenhuma camada carregada.';
+          return;
+        }
+        const count = Array.isArray(state.bgGeoJsonData.features) ? state.bgGeoJsonData.features.length : 1;
+        $('geojson-status').textContent = `Camada carregada (${count} feições).`;
+      }
+
+      // Start / Edit Questionnaire
+      function startNewHouse(prefill = {}) {
+        const rec = blankRecord();
+        if (Number.isFinite(prefill.lat) && Number.isFinite(prefill.lng)) {
+          rec.lat = prefill.lat;
+          rec.lng = prefill.lng;
+        }
+        if (prefill.linkedHouseId) rec.linkedHouseId = prefill.linkedHouseId;
+        if (prefill.comunidade) rec.comunidade = prefill.comunidade;
+        state.editing = rec;
+        state.quizStep = 0;
+        switchView('quiz');
+        renderQuizStep();
+      }
+
+      function editHouse(id) {
+        const found = state.records.find(r => r.id === id);
+        if (!found) return;
+        state.editing = JSON.parse(JSON.stringify(found));
+        if (!Array.isArray(state.editing.membros) || state.editing.membros.length === 0) {
+          state.editing.membros = [{ idade: '', genero: '' }];
+        }
+        state.quizStep = 0;
+        closeDetail();
+        switchView('quiz');
+        renderQuizStep();
+      }
+
+      function syncMembersCount(n) {
+        const count = Math.max(0, Math.min(30, parseInt(n, 10) || 0));
+        state.editing.moradores = count;
+        if (!Array.isArray(state.editing.membros)) state.editing.membros = [];
+        while (state.editing.membros.length < count) {
+          state.editing.membros.push({ idade: '', genero: '' });
+        }
+        if (state.editing.membros.length > count) {
+          state.editing.membros = state.editing.membros.slice(0, count);
+        }
+      }
+
+      function renderQuizStep() {
+        const rec = state.editing;
+        const step = state.quizStep;
+        const total = QUIZ_STEPS.length;
+        $('quiz-step-label').textContent = `${step + 1}/${total} · ${QUIZ_STEPS[step]}`;
+        $('quiz-progress').style.width = `${Math.round(((step + 1) / total) * 100)}%`;
+
+        const badge = $('quiz-badge');
+        if (isFinal(rec)) {
+          badge.textContent = STATUS_META[rec.status].short;
+          badge.style.color = STATUS_META[rec.status].color;
+        } else {
+          badge.textContent = 'Rascunho';
+          badge.style.color = '#64748b';
+        }
+
+        $('btn-quiz-back').textContent = step === 0 ? 'Sair' : 'Voltar';
+        const nextBtn = $('btn-quiz-next');
+        if (step === total - 1) {
+          nextBtn.textContent = isFinal(rec) ? 'Salvar e voltar ao mapa' : 'Salvar rascunho';
+        } else {
+          nextBtn.textContent = 'Avançar';
+        }
+
+        const body = $('quiz-body');
+        if (step === 0) body.innerHTML = renderStepLocation(rec);
+        else if (step === 1) body.innerHTML = renderStepIdent(rec);
+        else if (step === 2) body.innerHTML = renderStepPerfil(rec);
+        else if (step === 3) body.innerHTML = renderStepRotina(rec);
+        else if (step === 4) body.innerHTML = renderStepAmbientes(rec);
+        else if (step === 5) body.innerHTML = renderStepMoradia(rec);
+        else if (step === 6) body.innerHTML = renderStepPrioridades(rec);
+        else if (step === 7) body.innerHTML = renderStepFinal(rec);
+
+        bindStepEvents(step);
+        $('view-quiz').scrollTop = 0;
+
+        if (step === 0) renderPickerMap();
+      }
+
+      function renderStepLocation(rec) {
+        const hasCoords = Number.isFinite(rec.lat) && Number.isFinite(rec.lng);
+        const canMap = state.gmapsLoaded && window.google?.maps && navigator.onLine;
+        return `
+          <div class="card">
+            <h3>Localização da casa</h3>
+            <p class="field-hint" style="margin-bottom:10px;">
+              Capture o GPS e arraste o marcador até o telhado correto. Sem internet, você pode salvar apenas a coordenada do GPS.
+            </p>
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+              <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="btn-capture-gps">📍 Capturar GPS</button>
+            </div>
+            ${canMap
+              ? '<div id="picker-map"></div>'
+              : `<div class="picker-map-offline">
+                   <strong>Mapa offline ou sem chave</strong>
+                   <span>Use o botão "Capturar GPS" acima para gravar a coordenada agora. O ponto aparecerá no mapa quando a conexão voltar.</span>
+                 </div>`
+            }
+            <div class="coords-box" style="margin-top:10px;">
+              <div>
+                <strong>Latitude</strong>
+                <span id="disp-lat">${hasCoords ? rec.lat.toFixed(6) : 'Não definida'}</span>
+              </div>
+              <div>
+                <strong>Longitude</strong>
+                <span id="disp-lng">${hasCoords ? rec.lng.toFixed(6) : 'Não definida'}</span>
+              </div>
+            </div>
+            <p class="field-hint" id="disp-acc" style="margin-top:6px;">
+              ${rec.gpsAccuracy ? `Precisão do GPS: ±${Math.round(rec.gpsAccuracy)} m` : 'Dica: aguarde a precisão cair para menos de 10 m, se possível.'}
+            </p>
+            ${rec.linkedHouseId ? `<div class="alert alert-ok" style="margin-top:8px;">Casa vinculada à camada do projeto: <strong>${escapeHtml(rec.linkedHouseId)}</strong></div>` : ''}
+          </div>
+        `;
+      }
+
+      function renderPickerMap() {
+        const container = $('picker-map');
+        if (!container || !window.google?.maps) return;
+        const rec = state.editing;
+        const pos = (Number.isFinite(rec.lat) && Number.isFinite(rec.lng))
+          ? { lat: rec.lat, lng: rec.lng }
+          : getDefaultCenter();
+
+        state.pickerMap = new google.maps.Map(container, {
+          center: pos,
+          zoom: 19,
+          mapTypeId: state.mapType,
+          mapTypeControl: false,
+          streetViewControl: false,
+          fullscreenControl: false,
+          gestureHandling: 'greedy'
+        });
+
+        state.pickerMarker = new google.maps.Marker({
+          position: pos,
+          map: state.pickerMap,
+          draggable: true,
+          title: 'Arraste até o telhado da casa'
+        });
+
+        const updatePos = (lat, lng) => {
+          state.editing.lat = lat;
+          state.editing.lng = lng;
+          $('disp-lat').textContent = lat.toFixed(6);
+          $('disp-lng').textContent = lng.toFixed(6);
+          upsertEditingRecord(true);
+        };
+
+        state.pickerMarker.addListener('dragend', () => {
+          const p = state.pickerMarker.getPosition();
+          updatePos(p.lat(), p.lng());
+        });
+
+        state.pickerMap.addListener('click', (e) => {
+          state.pickerMarker.setPosition(e.latLng);
+          updatePos(e.latLng.lat(), e.latLng.lng());
+        });
+      }
+
+      function captureGPS(onSuccess) {
+        if (!navigator.geolocation) {
+          toast('GPS não disponível neste dispositivo.');
+          return;
+        }
+        toast('Obtendo localização GPS...');
+        navigator.geolocation.getCurrentPosition(
+          (pos) => {
+            const { latitude, longitude, accuracy } = pos.coords;
+            onSuccess(latitude, longitude, accuracy);
+          },
+          (err) => {
+            const msg = err.code === 1
+              ? 'Permissão de GPS negada.'
+              : 'Não foi possível obter o GPS. Tente em área aberta.';
+            toast(msg);
+          },
+          { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
+        );
+      }
+
+      function radioGroup(name, options, selected) {
+        return `<div class="options-grid">
+          ${options.map(opt => `
+            <label class="option-chip ${selected === opt ? 'selected' : ''}">
+              <input type="radio" name="${name}" value="${escapeHtml(opt)}" ${selected === opt ? 'checked' : ''} />
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `).join('')}
+        </div>`;
+      }
+
+      function checkGroup(name, options, selectedArr) {
+        const set = new Set(Array.isArray(selectedArr) ? selectedArr : []);
+        return `<div class="options-grid">
+          ${options.map(opt => `
+            <label class="option-chip ${set.has(opt) ? 'selected' : ''}">
+              <input type="checkbox" name="${name}" value="${escapeHtml(opt)}" ${set.has(opt) ? 'checked' : ''} />
+              <span>${escapeHtml(opt)}</span>
+            </label>
+          `).join('')}
+        </div>`;
+      }
+
+      function renderStepIdent(rec) {
+        return `
+          <div class="alert alert-warn">
+            <strong>LGPD — Consentimento:</strong> Este questionário coleta dados sensíveis (como religião e deficiência). O morador pode recusar responder qualquer pergunta.
+          </div>
+          <div class="card">
+            <label class="option-chip ${rec.consentimento ? 'selected' : ''}" style="width:100%;">
+              <input type="checkbox" id="f-consent" ${rec.consentimento ? 'checked' : ''} />
+              <span>O responsável concorda em participar da entrevista</span>
+            </label>
+          </div>
+          <div class="card">
+            <h3>Identificação</h3>
+            <div class="field">
+              <label class="field-label" for="f-nome">Nome do responsável</label>
+              <input type="text" id="f-nome" value="${escapeHtml(rec.nome)}" placeholder="Nome completo" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="f-endereco">Endereço atual</label>
+              <input type="text" id="f-endereco" value="${escapeHtml(rec.endereco)}" placeholder="Rua, número, referência" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="f-comunidade">Comunidade (opcional)</label>
+              <input type="text" id="f-comunidade" value="${escapeHtml(rec.comunidade)}" placeholder="Ex.: Periferia Viva Sousa" />
+            </div>
+            <div class="field">
+              <label class="field-label" for="f-data">Data da entrevista</label>
+              <input type="date" id="f-data" value="${escapeHtml(rec.data)}" />
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStepPerfil(rec) {
+        const ages = computeAges(rec);
+        const membros = Array.isArray(rec.membros) ? rec.membros : [];
+        return `
+          <div class="card">
+            <h3>1. Perfil da família</h3>
+            <div class="field">
+              <label class="field-label" for="f-moradores">Número de moradores</label>
+              <input type="number" id="f-moradores" min="0" max="30" inputmode="numeric" value="${escapeHtml(rec.moradores)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Idade e gênero de cada morador</label>
+              <p class="field-hint">O app calcula automaticamente adultos (18+) e crianças/adolescentes (&lt;18).</p>
+              <div id="members-list">
+                ${membros.map((m, i) => `
+                  <div class="member-row">
+                    <span class="member-idx">#${i + 1}</span>
+                    <input type="number" min="0" max="120" inputmode="numeric" placeholder="Idade" data-member-idx="${i}" data-member-field="idade" value="${escapeHtml(m.idade)}" />
+                    <select data-member-idx="${i}" data-member-field="genero">
+                      <option value="">Gênero...</option>
+                      ${['Feminino', 'Masculino', 'Outro', 'Prefiro não responder'].map(g =>
+                        `<option value="${g}" ${m.genero === g ? 'selected' : ''}>${g}</option>`
+                      ).join('')}
+                    </select>
+                  </div>
+                `).join('')}
+              </div>
+              <div class="age-summary">
+                <div class="stat-pill"><strong id="sum-moradores">${rec.moradores || 0}</strong><span>Total</span></div>
+                <div class="stat-pill"><strong id="sum-adultos">${ages.adultos}</strong><span>Adultos</span></div>
+                <div class="stat-pill"><strong id="sum-criancas">${ages.criancas}</strong><span>Crianças/Adol.</span></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="field">
+              <label class="field-label">Há idoso, gestante ou pessoa com deficiência / mobilidade reduzida?</label>
+              ${radioGroup('prioritario', ['Sim', 'Não', 'Prefiro não responder'], rec.prioritario)}
+            </div>
+            <div class="field ${rec.prioritario === 'Sim' ? '' : 'hidden'}" id="wrap-quem-prior">
+              <label class="field-label">Quem?</label>
+              ${checkGroup('quemPrioritario', ['Idoso', 'Gestante', 'Pessoa com deficiência', 'Mobilidade reduzida'], rec.quemPrioritario)}
+              <input type="text" id="f-quem-prior-outro" placeholder="Detalhe opcional (ex.: usa cadeira de rodas)" value="${escapeHtml(rec.quemPrioritarioOutro)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Pretende ter mais filhos nos próximos 5 anos?</label>
+              ${radioGroup('maisFilhos', ['Sim', 'Não', 'Talvez / Não sabe', 'Prefiro não responder'], rec.maisFilhos)}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStepRotina(rec) {
+        return `
+          <div class="card">
+            <h3>2. Rotina e hábitos</h3>
+            <div class="field">
+              <label class="field-label">Onde a família se reúne?</label>
+              ${checkGroup('reuniao', ['Sala', 'Cozinha', 'Quintal', 'Outro'], rec.reuniao)}
+              <input type="text" id="f-reuniao-outro" placeholder="Se outro, qual?" value="${escapeHtml(rec.reuniaoOutro)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Alguém trabalha ou estuda em casa?</label>
+              ${radioGroup('trabalhaCasa', ['Sim', 'Não', 'Prefiro não responder'], rec.trabalhaCasa)}
+              <input type="text" id="f-trab-det" placeholder="Detalhe opcional" value="${escapeHtml(rec.trabalhaCasaDetalhe)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Recebem visitas com frequência?</label>
+              ${radioGroup('visitas', ['Sim', 'Às vezes', 'Não'], rec.visitas)}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="field">
+              <label class="field-label">Eletrodomésticos indispensáveis</label>
+              ${checkGroup('eletro', ['Geladeira', 'Freezer', 'Máquina de lavar', 'Micro-ondas', 'Outros'], rec.eletro)}
+              <input type="text" id="f-eletro-outro" placeholder="Outros eletrodomésticos..." value="${escapeHtml(rec.eletroOutro)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Animais de estimação</label>
+              <div style="display:grid;grid-template-columns:100px 1fr;gap:8px;">
+                <input type="number" id="f-animais-qtd" min="0" inputmode="numeric" placeholder="Qtd." value="${escapeHtml(rec.animaisQtd)}" />
+                <input type="text" id="f-animais-quais" placeholder="Quais? (ex.: 2 cães, 1 gato)" value="${escapeHtml(rec.animaisQuais)}" />
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStepAmbientes(rec) {
+        return `
+          <div class="card">
+            <h3>3. Ambientes</h3>
+            <div class="field">
+              <label class="field-label" for="f-quartos">Quantidade ideal de quartos</label>
+              <input type="number" id="f-quartos" min="0" max="15" inputmode="numeric" placeholder="Ex.: 2 ou 3" value="${escapeHtml(rec.quartos)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Precisa de mais de um banheiro ou lavabo?</label>
+              ${radioGroup('banheiro2', ['Sim', 'Não'], rec.banheiro2)}
+            </div>
+            <div class="field">
+              <label class="field-label">Cozinha fechada ou integrada à sala?</label>
+              ${radioGroup('cozinha', ['Fechada', 'Integrada', 'Indiferente'], rec.cozinha)}
+            </div>
+            <div class="field">
+              <label class="field-label">Área de serviço interna ou externa?</label>
+              ${radioGroup('servico', ['Interna', 'Externa', 'Indiferente'], rec.servico)}
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="field">
+              <label class="field-label">Precisa guardar ferramentas, bicicletas, moto ou mercadorias?</label>
+              ${checkGroup('guardar', ['Ferramentas', 'Bicicletas', 'Moto', 'Mercadorias', 'Não precisa'], rec.guardar)}
+              <input type="text" id="f-guardar-outro" placeholder="Outro item..." value="${escapeHtml(rec.guardarOutro)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Área aberta privativa (quintal/varanda) é importante?</label>
+              ${radioGroup('areaAberta', ['Sim', 'Não'], rec.areaAberta)}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStepMoradia(rec) {
+        return `
+          <div class="card">
+            <h3>4. Moradia atual</h3>
+            <div class="field">
+              <label class="field-label">Maior problema da moradia atual</label>
+              ${checkGroup('problema', ['Falta de espaço', 'Infiltração/mofo', 'Calor/frio', 'Falta de privacidade', 'Outro'], rec.problema)}
+              <input type="text" id="f-problema-outro" placeholder="Se outro, qual?" value="${escapeHtml(rec.problemaOutro)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Precisa de segurança contra:</label>
+              ${checkGroup('risco', ['Enchentes', 'Deslizamentos', 'Nenhum'], rec.risco)}
+            </div>
+            <div class="field">
+              <label class="field-label">Prefere casa térrea ou sobrado?</label>
+              ${radioGroup('tipoCasa', ['Térrea', 'Sobrado', 'Indiferente'], rec.tipoCasa)}
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStepPrioridades(rec) {
+        return `
+          <div class="card">
+            <h3>5. Prioridades</h3>
+            <div class="field">
+              <label class="field-label">O mais importante na nova casa</label>
+              ${checkGroup('importante', ['Mais quartos', 'Cozinha grande', 'Segurança', 'Quintal'], rec.importante)}
+            </div>
+            <div class="field">
+              <label class="field-label">Tradição cultural ou religiosa que influencia o uso da casa?</label>
+              ${radioGroup('tradicao', ['Sim', 'Não', 'Prefiro não responder'], rec.tradicao)}
+              <input type="text" id="f-tradicao-qual" placeholder="Qual? (opcional)" value="${escapeHtml(rec.tradicaoQual)}" />
+            </div>
+            <div class="field">
+              <label class="field-label">Objeto grande ou hobby que precisa de espaço?</label>
+              ${radioGroup('objeto', ['Sim', 'Não', 'Prefiro não responder'], rec.objeto)}
+              <input type="text" id="f-objeto-qual" placeholder="Qual? (opcional)" value="${escapeHtml(rec.objetoQual)}" />
+            </div>
+          </div>
+        `;
+      }
+
+      function renderStepFinal(rec) {
+        return `
+          <div class="card">
+            <h3>Pergunta final (cria o ponto no mapa)</h3>
+            <p class="field-hint" style="margin-bottom:12px;">
+              A família quer sair da casa, ficar ou está em dúvida? Sem esta resposta, o questionário fica guardado como <strong>rascunho</strong> e não aparece no mapa nem no SHP.
+            </p>
+            <div class="final-grid">
+              <button type="button" class="final-card ${rec.status === 'SAIR' ? 'selected-SAIR' : ''}" data-status="SAIR">
+                <span class="dot sair"></span>
+                <div>
+                  <strong>Quer sair da casa</strong>
+                  <span>Ponto vermelho · Valor no SHP: SAIR</span>
+                </div>
+              </button>
+              <button type="button" class="final-card ${rec.status === 'FICAR' ? 'selected-FICAR' : ''}" data-status="FICAR">
+                <span class="dot ficar"></span>
+                <div>
+                  <strong>Quer ficar</strong>
+                  <span>Ponto verde · Valor no SHP: FICAR</span>
+                </div>
+              </button>
+              <button type="button" class="final-card ${rec.status === 'DUVIDA' ? 'selected-DUVIDA' : ''}" data-status="DUVIDA">
+                <span class="dot duvida"></span>
+                <div>
+                  <strong>Está em dúvida</strong>
+                  <span>Ponto amarelo · Valor no SHP: DUVIDA</span>
+                </div>
+              </button>
+            </div>
+            ${rec.status ? `<button type="button" class="btn btn-secondary btn-sm btn-block" id="btn-clear-status" style="margin-top:10px;">Deixar sem resposta (voltar para rascunho)</button>` : ''}
+          </div>
+          ${!Number.isFinite(rec.lat) ? `<div class="alert alert-warn">Atenção: esta casa ainda não tem coordenada GPS. Volte à etapa "Localização" para capturar o GPS antes de exportar o Shapefile.</div>` : ''}
+        `;
+      }
+
+      function bindStepEvents(step) {
+        const rec = state.editing;
+        const body = $('quiz-body');
+
+        // Helper for auto-save
+        const save = () => upsertEditingRecord(true);
+
+        // Bind generic radio chips
+        body.querySelectorAll('input[type="radio"]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const name = inp.name;
+            rec[name] = inp.value;
+            body.querySelectorAll(`input[type="radio"][name="${name}"]`).forEach(r => {
+              r.closest('.option-chip')?.classList.toggle('selected', r.checked);
+            });
+            if (name === 'prioritario') {
+              $('wrap-quem-prior')?.classList.toggle('hidden', rec.prioritario !== 'Sim');
+            }
+            save();
+          });
+        });
+
+        // Bind generic checkbox chips
+        body.querySelectorAll('input[type="checkbox"][name]').forEach(inp => {
+          inp.addEventListener('change', () => {
+            const name = inp.name;
+            const checked = Array.from(body.querySelectorAll(`input[type="checkbox"][name="${name}"]:checked`)).map(c => c.value);
+            rec[name] = checked;
+            inp.closest('.option-chip')?.classList.toggle('selected', inp.checked);
+            save();
+          });
+        });
+
+        if (step === 0) {
+          $('btn-capture-gps')?.addEventListener('click', () => {
+            captureGPS((lat, lng, acc) => {
+              rec.lat = lat;
+              rec.lng = lng;
+              rec.gpsAccuracy = acc;
+              $('disp-lat').textContent = lat.toFixed(6);
+              $('disp-lng').textContent = lng.toFixed(6);
+              $('disp-acc').textContent = `Precisão do GPS: ±${Math.round(acc)} m`;
+              if (state.pickerMap && state.pickerMarker) {
+                const pos = { lat, lng };
+                state.pickerMap.setCenter(pos);
+                state.pickerMap.setZoom(19);
+                state.pickerMarker.setPosition(pos);
+              }
+              save();
+              toast(`GPS capturado (±${Math.round(acc)} m)`);
+            });
+          });
+        } else if (step === 1) {
+          $('f-consent').addEventListener('change', (e) => {
+            rec.consentimento = e.target.checked;
+            e.target.closest('.option-chip')?.classList.toggle('selected', rec.consentimento);
+            save();
+          });
+          const mapFields = [
+            ['f-nome', 'nome'],
+            ['f-endereco', 'endereco'],
+            ['f-comunidade', 'comunidade'],
+            ['f-data', 'data']
+          ];
+          mapFields.forEach(([id, key]) => {
+            $(id).addEventListener('input', (e) => { rec[key] = e.target.value; save(); });
+          });
+        } else if (step === 2) {
+          $('f-moradores').addEventListener('input', (e) => {
+            syncMembersCount(e.target.value);
+            save();
+            // Re-render only member rows
+            renderQuizStep();
+          });
+          body.querySelectorAll('[data-member-idx]').forEach(el => {
+            const evt = el.tagName === 'SELECT' ? 'change' : 'input';
+            el.addEventListener(evt, () => {
+              const i = parseInt(el.dataset.memberIdx, 10);
+              const f = el.dataset.memberField;
+              rec.membros[i][f] = el.value;
+              const ages = computeAges(rec);
+              $('sum-adultos').textContent = ages.adultos;
+              $('sum-criancas').textContent = ages.criancas;
+              save();
+            });
+          });
+          $('f-quem-prior-outro')?.addEventListener('input', (e) => { rec.quemPrioritarioOutro = e.target.value; save(); });
+        } else if (step === 3) {
+          $('f-reuniao-outro').addEventListener('input', (e) => { rec.reuniaoOutro = e.target.value; save(); });
+          $('f-trab-det').addEventListener('input', (e) => { rec.trabalhaCasaDetalhe = e.target.value; save(); });
+          $('f-eletro-outro').addEventListener('input', (e) => { rec.eletroOutro = e.target.value; save(); });
+          $('f-animais-qtd').addEventListener('input', (e) => { rec.animaisQtd = e.target.value; save(); });
+          $('f-animais-quais').addEventListener('input', (e) => { rec.animaisQuais = e.target.value; save(); });
+        } else if (step === 4) {
+          $('f-quartos').addEventListener('input', (e) => { rec.quartos = e.target.value; save(); });
+          $('f-guardar-outro').addEventListener('input', (e) => { rec.guardarOutro = e.target.value; save(); });
+        } else if (step === 5) {
+          $('f-problema-outro').addEventListener('input', (e) => { rec.problemaOutro = e.target.value; save(); });
+        } else if (step === 6) {
+          $('f-tradicao-qual').addEventListener('input', (e) => { rec.tradicaoQual = e.target.value; save(); });
+          $('f-objeto-qual').addEventListener('input', (e) => { rec.objetoQual = e.target.value; save(); });
+        } else if (step === 7) {
+          body.querySelectorAll('.final-card').forEach(btn => {
+            btn.addEventListener('click', () => {
+              rec.status = btn.dataset.status;
+              save();
+              renderQuizStep();
+            });
+          });
+          $('btn-clear-status')?.addEventListener('click', () => {
+            rec.status = '';
+            save();
+            renderQuizStep();
+          });
+        }
+      }
+
+      // List view
+      function renderList() {
+        const container = $('list-container');
+        const q = normalizeSearch(state.search);
+        const filtered = state.records
+          .filter(r => {
+            if (state.filter === 'FINAL' && !isFinal(r)) return false;
+            if (state.filter === 'DRAFT' && isFinal(r)) return false;
+            if (['SAIR', 'FICAR', 'DUVIDA'].includes(state.filter) && r.status !== state.filter) return false;
+            if (q) {
+              const hay = normalizeSearch(`${r.nome} ${r.endereco} ${r.comunidade} ${r.id}`);
+              if (!hay.includes(q)) return false;
+            }
+            return true;
+          })
+          .sort((a, b) => String(b.updatedAt || '').localeCompare(String(a.updatedAt || '')));
+
+        if (filtered.length === 0) {
+          container.innerHTML = `<div class="empty-state">Nenhuma casa encontrada. Toque em <strong>Nova casa</strong> no mapa para começar.</div>`;
+          return;
+        }
+
+        container.innerHTML = filtered.map(r => {
+          const fin = isFinal(r);
+          const badgeClass = fin ? `badge-${r.status}` : 'badge-DRAFT';
+          const badgeText = fin ? STATUS_META[r.status].short : 'Rascunho';
+          const dotClass = fin ? r.status.toLowerCase() : 'draft';
+          return `
+            <div class="house-item" data-id="${escapeHtml(r.id)}">
+              <span class="dot ${dotClass}" style="margin-top:4px;"></span>
+              <div class="house-item-body">
+                <div class="house-item-title">${escapeHtml(r.nome || 'Sem nome')}</div>
+                <div class="house-item-sub">${escapeHtml(r.endereco || 'Endereço não informado')}</div>
+                <div class="house-item-meta">
+                  <span class="badge ${badgeClass}">${badgeText}</span>
+                  <span class="field-hint">${escapeHtml(formatDateBR(r.data))}</span>
+                  ${!Number.isFinite(r.lat) ? '<span class="badge badge-DRAFT">Sem GPS</span>' : ''}
+                </div>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        container.querySelectorAll('.house-item').forEach(el => {
+          el.addEventListener('click', () => openDetail(el.dataset.id));
+        });
+      }
+
+      // House Detail Modal
+      function kv(k, v) {
+        const txt = (v === '' || v === null || v === undefined) ? '—' : String(v);
+        return `<div class="detail-kv"><span class="detail-k">${escapeHtml(k)}</span><span>${escapeHtml(txt)}</span></div>`;
+      }
+
+      function openDetail(id) {
+        const r = state.records.find(x => x.id === id);
+        if (!r) return;
+        state.detailId = id;
+        const ages = computeAges(r);
+        const fin = isFinal(r);
+        const statusTxt = fin ? `${STATUS_META[r.status].label} (${r.status})` : 'Rascunho (sem resposta final)';
+
+        $('detail-title').textContent = r.nome || 'Ficha da casa';
+        $('detail-body').innerHTML = `
+          <div class="detail-group">
+            <h4>Status e localização</h4>
+            ${kv('Status', statusTxt)}
+            ${kv('ID', r.id)}
+            ${kv('Data', formatDateBR(r.data))}
+            ${kv('Coordenadas', Number.isFinite(r.lat) ? `${r.lat.toFixed(6)}, ${r.lng.toFixed(6)}` : 'Não definida')}
+            ${kv('Consentimento', r.consentimento ? 'Sim' : 'Não registrado')}
+            ${r.linkedHouseId ? kv('Casa vinculada', r.linkedHouseId) : ''}
+          </div>
+          <div class="detail-group">
+            <h4>Identificação</h4>
+            ${kv('Responsável', r.nome)}
+            ${kv('Endereço', r.endereco)}
+            ${kv('Comunidade', r.comunidade)}
+          </div>
+          <div class="detail-group">
+            <h4>1. Perfil da família</h4>
+            ${kv('Moradores', r.moradores)}
+            ${kv('Adultos / Crianças', `${ages.adultos} / ${ages.criancas}`)}
+            ${kv('Perfil', formatPerfil(r))}
+            ${kv('Prioritário', r.prioritario)}
+            ${kv('Quem', joinList(r.quemPrioritario, r.quemPrioritarioOutro))}
+            ${kv('Mais filhos (5a)', r.maisFilhos)}
+          </div>
+          <div class="detail-group">
+            <h4>2. Rotina e hábitos</h4>
+            ${kv('Reunião', joinList(r.reuniao, r.reuniaoOutro))}
+            ${kv('Trab./estuda casa', `${r.trabalhaCasa || ''}${r.trabalhaCasaDetalhe ? ` (${r.trabalhaCasaDetalhe})` : ''}`)}
+            ${kv('Visitas', r.visitas)}
+            ${kv('Eletro', joinList(r.eletro, r.eletroOutro))}
+            ${kv('Animais', r.animaisQtd || r.animaisQuais ? `${r.animaisQtd || ''} ${r.animaisQuais || ''}`.trim() : '')}
+          </div>
+          <div class="detail-group">
+            <h4>3. Ambientes</h4>
+            ${kv('Quartos ideais', r.quartos)}
+            ${kv('+1 banheiro', r.banheiro2)}
+            ${kv('Cozinha', r.cozinha)}
+            ${kv('Área serviço', r.servico)}
+            ${kv('Guardar', joinList(r.guardar, r.guardarOutro))}
+            ${kv('Área aberta', r.areaAberta)}
+          </div>
+          <div class="detail-group">
+            <h4>4. Moradia atual</h4>
+            ${kv('Maior problema', joinList(r.problema, r.problemaOutro))}
+            ${kv('Riscos', joinList(r.risco))}
+            ${kv('Preferência', r.tipoCasa)}
+          </div>
+          <div class="detail-group">
+            <h4>5. Prioridades</h4>
+            ${kv('Mais importante', joinList(r.importante))}
+            ${kv('Tradição/Religião', `${r.tradicao || ''}${r.tradicaoQual ? ` (${r.tradicaoQual})` : ''}`)}
+            ${kv('Objeto/Hobby', `${r.objeto || ''}${r.objetoQual ? ` (${r.objetoQual})` : ''}`)}
+          </div>
+        `;
+        $('btn-detail-map').disabled = !(Number.isFinite(r.lat) && Number.isFinite(r.lng) && state.mainMap);
+        $('modal-detail').classList.add('open');
+      }
+
+      function closeDetail() {
+        $('modal-detail').classList.remove('open');
+        state.detailId = null;
+      }
+
+      // Build flat export row (exact SHP fields <= 10 chars)
+      function toExportRow(r) {
+        const ages = computeAges(r);
+        const animaisTxt = [r.animaisQtd ? `${r.animaisQtd}` : '', r.animaisQuais || ''].filter(Boolean).join(' - ');
+        return {
+          ID: r.id || '',
+          DATA: r.data || '',
+          NOME: r.nome || '',
+          ENDERECO: r.endereco || '',
+          STATUS: r.status || '',
+          MORADORES: Number(r.moradores) || 0,
+          ADULTOS: ages.adultos,
+          CRIANCAS: ages.criancas,
+          PERFIL: formatPerfil(r),
+          PRIORIT: r.prioritario || '',
+          QUEM_PRIOR: joinList(r.quemPrioritario, r.quemPrioritarioOutro),
+          MAIS_FILHO: r.maisFilhos || '',
+          REUNIAO: joinList(r.reuniao, r.reuniaoOutro),
+          TRAB_CASA: [r.trabalhaCasa || '', r.trabalhaCasaDetalhe || ''].filter(Boolean).join(' - '),
+          VISITAS: r.visitas || '',
+          ELETRO: joinList(r.eletro, r.eletroOutro),
+          ANIMAIS: animaisTxt,
+          QUARTOS: r.quartos !== '' && r.quartos !== null ? Number(r.quartos) || 0 : 0,
+          BANHEIRO2: r.banheiro2 || '',
+          COZINHA: r.cozinha || '',
+          SERVICO: r.servico || '',
+          GUARDAR: joinList(r.guardar, r.guardarOutro),
+          AREA_ABERT: r.areaAberta || '',
+          PROBLEMA: joinList(r.problema, r.problemaOutro),
+          RISCO: joinList(r.risco),
+          TIPO_CASA: r.tipoCasa || '',
+          IMPORTANTE: joinList(r.importante),
+          TRADICAO: [r.tradicao || '', r.tradicaoQual || ''].filter(Boolean).join(' - '),
+          OBJETO: [r.objeto || '', r.objetoQual || ''].filter(Boolean).join(' - ')
+        };
+      }
+
+      const SHP_FIELDS = [
+        { name: 'ID', type: 'C', len: 30 },
+        { name: 'DATA', type: 'C', len: 12 },
+        { name: 'NOME', type: 'C', len: 120 },
+        { name: 'ENDERECO', type: 'C', len: 180 },
+        { name: 'STATUS', type: 'C', len: 10 },
+        { name: 'MORADORES', type: 'N', len: 6 },
+        { name: 'ADULTOS', type: 'N', len: 6 },
+        { name: 'CRIANCAS', type: 'N', len: 6 },
+        { name: 'PERFIL', type: 'C', len: 254 },
+        { name: 'PRIORIT', type: 'C', len: 30 },
+        { name: 'QUEM_PRIOR', type: 'C', len: 150 },
+        { name: 'MAIS_FILHO', type: 'C', len: 30 },
+        { name: 'REUNIAO', type: 'C', len: 120 },
+        { name: 'TRAB_CASA', type: 'C', len: 120 },
+        { name: 'VISITAS', type: 'C', len: 20 },
+        { name: 'ELETRO', type: 'C', len: 180 },
+        { name: 'ANIMAIS', type: 'C', len: 120 },
+        { name: 'QUARTOS', type: 'N', len: 6 },
+        { name: 'BANHEIRO2', type: 'C', len: 10 },
+        { name: 'COZINHA', type: 'C', len: 20 },
+        { name: 'SERVICO', type: 'C', len: 20 },
+        { name: 'GUARDAR', type: 'C', len: 150 },
+        { name: 'AREA_ABERT', type: 'C', len: 10 },
+        { name: 'PROBLEMA', type: 'C', len: 180 },
+        { name: 'RISCO', type: 'C', len: 60 },
+        { name: 'TIPO_CASA', type: 'C', len: 20 },
+        { name: 'IMPORTANTE', type: 'C', len: 150 },
+        { name: 'TRADICAO', type: 'C', len: 180 },
+        { name: 'OBJETO', type: 'C', len: 180 }
+      ];
+
+      // UTF-8 safe truncation to max byte length for DBF
+      function encodeUtf8Fixed(str, maxBytes) {
+        const encoder = new TextEncoder();
+        const out = new Uint8Array(maxBytes);
+        out.fill(0x20); // space padding
+        const s = String(str ?? '').replace(/[\r\n]+/g, ' ');
+        let offset = 0;
+        for (const ch of s) {
+          const bytes = encoder.encode(ch);
+          if (offset + bytes.length > maxBytes) break;
+          out.set(bytes, offset);
+          offset += bytes.length;
+        }
+        return out;
+      }
+
+      // Pure-JS Esri Point Shapefile writer (WGS 84 + UTF-8 .cpg)
+      function buildPointShapefileBuffers(items) {
+        const n = items.length;
+        // Bounding box
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+        for (const it of items) {
+          if (it.lng < minX) minX = it.lng;
+          if (it.lng > maxX) maxX = it.lng;
+          if (it.lat < minY) minY = it.lat;
+          if (it.lat > maxY) maxY = it.lat;
+        }
+        if (n === 0) { minX = minY = maxX = maxY = 0; }
+
+        // .SHP (header 100 bytes + n * (8 record header + 20 point content))
+        const shpSize = 100 + n * 28;
+        const shpBuf = new ArrayBuffer(shpSize);
+        const shp = new DataView(shpBuf);
+        shp.setInt32(0, 9994, false);
+        shp.setInt32(24, shpSize / 2, false);
+        shp.setInt32(28, 1000, true);
+        shp.setInt32(32, 1, true); // Point
+        shp.setFloat64(36, minX, true);
+        shp.setFloat64(44, minY, true);
+        shp.setFloat64(52, maxX, true);
+        shp.setFloat64(60, maxY, true);
+
+        // .SHX (header 100 bytes + n * 8 bytes)
+        const shxSize = 100 + n * 8;
+        const shxBuf = new ArrayBuffer(shxSize);
+        const shx = new DataView(shxBuf);
+        shx.setInt32(0, 9994, false);
+        shx.setInt32(24, shxSize / 2, false);
+        shx.setInt32(28, 1000, true);
+        shx.setInt32(32, 1, true);
+        shx.setFloat64(36, minX, true);
+        shx.setFloat64(44, minY, true);
+        shx.setFloat64(52, maxX, true);
+        shx.setFloat64(60, maxY, true);
+
+        items.forEach((it, idx) => {
+          const offsetBytes = 100 + idx * 28;
+          // shp record
+          shp.setInt32(offsetBytes, idx + 1, false);
+          shp.setInt32(offsetBytes + 4, 10, false); // 20 bytes = 10 words
+          shp.setInt32(offsetBytes + 8, 1, true); // Point
+          shp.setFloat64(offsetBytes + 12, it.lng, true);
+          shp.setFloat64(offsetBytes + 20, it.lat, true);
+          // shx record
+          const shxOff = 100 + idx * 8;
+          shx.setInt32(shxOff, offsetBytes / 2, false);
+          shx.setInt32(shxOff + 4, 10, false);
+        });
+
+        // .DBF (dBASE III with UTF-8 fields)
+        const recordLen = 1 + SHP_FIELDS.reduce((acc, f) => acc + f.len, 0);
+        const headerLen = 32 + SHP_FIELDS.length * 32 + 1;
+        const dbfSize = headerLen + n * recordLen + 1;
+        const dbfArr = new Uint8Array(dbfSize);
+        const dbf = new DataView(dbfArr.buffer);
+        const now = new Date();
+        dbfArr[0] = 0x03;
+        dbfArr[1] = now.getFullYear() - 1900;
+        dbfArr[2] = now.getMonth() + 1;
+        dbfArr[3] = now.getDate();
+        dbf.setUint32(4, n, true);
+        dbf.setUint16(8, headerLen, true);
+        dbf.setUint16(10, recordLen, true);
+        // Language driver 0x57 (ANSI/UTF-8 marker alongside .cpg)
+        dbfArr[29] = 0x57;
+
+        const enc = new TextEncoder();
+        SHP_FIELDS.forEach((f, idx) => {
+          const off = 32 + idx * 32;
+          const nameBytes = enc.encode(f.name.slice(0, 10));
+          dbfArr.set(nameBytes, off);
+          dbfArr[off + 11] = f.type.charCodeAt(0);
+          dbfArr[off + 16] = f.len;
+          dbfArr[off + 17] = 0;
+        });
+        dbfArr[headerLen - 1] = 0x0D;
+
+        items.forEach((it, rIdx) => {
+          const row = it.props;
+          let off = headerLen + rIdx * recordLen;
+          dbfArr[off++] = 0x20; // active record
+          for (const f of SHP_FIELDS) {
+            if (f.type === 'N') {
+              const numStr = String(Number.isFinite(Number(row[f.name])) ? Math.round(Number(row[f.name])) : 0).padStart(f.len, ' ');
+              dbfArr.set(enc.encode(numStr.slice(-f.len)), off);
+            } else {
+              dbfArr.set(encodeUtf8Fixed(row[f.name], f.len), off);
+            }
+            off += f.len;
+          }
+        });
+        dbfArr[dbfSize - 1] = 0x1A;
+
+        const prj = 'GEOGCS["GCS_WGS_1984",DATUM["D_WGS_1984",SPHEROID["WGS_1984",6378137.0,298.257223563]],PRIMEM["Greenwich",0.0],UNIT["Degree",0.0174532925199433]]';
+        const cpg = 'UTF-8';
+
+        return { shp: shpBuf, shx: shxBuf, dbf: dbfArr, prj, cpg };
+      }
+
+      function downloadBlob(blob, filename) {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = filename;
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      async function exportSHP() {
+        const eligible = state.records.filter(r => isFinal(r) && Number.isFinite(r.lat) && Number.isFinite(r.lng));
+        if (eligible.length === 0) {
+          toast('Não há casas finalizadas com GPS para exportar.');
+          return;
+        }
+        if (!window.JSZip) {
+          toast('Biblioteca JSZip indisponível offline. Conecte-se ou exporte JSON/CSV.');
+          return;
+        }
+        const items = eligible.map(r => ({ lat: r.lat, lng: r.lng, props: toExportRow(r) }));
+        const files = buildPointShapefileBuffers(items);
+        const base = `questionario_habitacional_${todayISO()}`;
+        const zip = new JSZip();
+        zip.file(`${base}.shp`, files.shp);
+        zip.file(`${base}.shx`, files.shx);
+        zip.file(`${base}.dbf`, files.dbf);
+        zip.file(`${base}.prj`, files.prj);
+        zip.file(`${base}.cpg`, files.cpg);
+        const blob = await zip.generateAsync({ type: 'blob' });
+        downloadBlob(blob, `${base}.zip`);
+        toast(`Shapefile exportado com ${eligible.length} pontos.`);
+      }
+
+      function exportJSON() {
+        const payload = {
+          app: 'questionario-habitacional',
+          version: 1,
+          exportedAt: new Date().toISOString(),
+          records: state.records
+        };
+        const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json;charset=utf-8' });
+        downloadBlob(blob, `backup_questionario_${todayISO()}.json`);
+        toast(`Backup JSON exportado (${state.records.length} registros).`);
+      }
+
+      function exportCSV() {
+        const finals = state.records.filter(isFinal);
+        if (finals.length === 0) {
+          toast('Não há casas finalizadas para exportar em CSV.');
+          return;
+        }
+        const cols = [...SHP_FIELDS.map(f => f.name), 'LAT', 'LNG'];
+        const csvEsc = v => `"${String(v ?? '').replace(/"/g, '""')}"`;
+        const lines = [cols.join(';')];
+        for (const r of finals) {
+          const row = toExportRow(r);
+          row.LAT = Number.isFinite(r.lat) ? r.lat.toFixed(6) : '';
+          row.LNG = Number.isFinite(r.lng) ? r.lng.toFixed(6) : '';
+          lines.push(cols.map(c => csvEsc(row[c])).join(';'));
+        }
+        const bom = '\uFEFF';
+        const blob = new Blob([bom + lines.join('\r\n')], { type: 'text/csv;charset=utf-8' });
+        downloadBlob(blob, `questionario_habitacional_${todayISO()}.csv`);
+        toast(`CSV exportado (${finals.length} linhas).`);
+      }
+
+      async function importJSONFile(file) {
+        try {
+          const text = await file.text();
+          const data = JSON.parse(text);
+          const incoming = Array.isArray(data) ? data : (Array.isArray(data.records) ? data.records : []);
+          if (incoming.length === 0) {
+            toast('Nenhum registro encontrado no arquivo JSON.');
+            return;
+          }
+          let added = 0, updated = 0, skipped = 0;
+          const byId = new Map(state.records.map(r => [r.id, r]));
+          for (const rec of incoming) {
+            if (!rec || !rec.id) { skipped++; continue; }
+            const existing = byId.get(rec.id);
+            if (!existing) {
+              byId.set(rec.id, rec);
+              added++;
+            } else if (String(rec.updatedAt || '') > String(existing.updatedAt || '')) {
+              byId.set(rec.id, rec);
+              updated++;
+            } else {
+              skipped++;
+            }
+          }
+          state.records = Array.from(byId.values());
+          await saveRecords();
+          renderList();
+          const res = $('import-result');
+          res.textContent = `Importação concluída: ${added} novos, ${updated} atualizados, ${skipped} ignorados (duplicados/antigos).`;
+          res.classList.remove('hidden');
+          toast(`Importado: ${added} novos, ${updated} atualizados.`);
+        } catch (err) {
+          toast('Erro ao ler o arquivo JSON.');
+        }
+      }
+
+      // Wire UI Events
+      function bindGlobalEvents() {
+        document.querySelectorAll('.nav-btn').forEach(btn => {
+          btn.addEventListener('click', () => switchView(btn.dataset.view));
+        });
+
+        $('btn-new-house').addEventListener('click', () => startNewHouse());
+        $('btn-map-export').addEventListener('click', () => switchView('export'));
+
+        $('btn-toggle-maptype').addEventListener('click', () => {
+          state.mapType = state.mapType === 'hybrid' ? 'satellite' : 'hybrid';
+          $('btn-toggle-maptype').textContent = state.mapType === 'hybrid' ? 'Híbrido' : 'Satélite';
+          if (state.mainMap) state.mainMap.setMapTypeId(state.mapType);
+        });
+
+        $('btn-my-location').addEventListener('click', () => {
+          captureGPS((lat, lng, acc) => {
+            if (state.mainMap) {
+              state.mainMap.setCenter({ lat, lng });
+              state.mainMap.setZoom(19);
+            }
+            toast(`GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(acc)} m)`);
+          });
+        });
+
+        // Questionnaire nav
+        $('btn-quiz-back').addEventListener('click', async () => {
+          await upsertEditingRecord(false);
+          if (state.quizStep === 0) {
+            state.editing = null;
+            switchView('map');
+          } else {
+            state.quizStep--;
+            renderQuizStep();
+          }
+        });
+
+        $('btn-quiz-next').addEventListener('click', async () => {
+          await upsertEditingRecord(false);
+          const total = QUIZ_STEPS.length;
+          if (state.quizStep < total - 1) {
+            state.quizStep++;
+            renderQuizStep();
+          } else {
+            const rec = state.editing;
+            state.editing = null;
+            switchView('map');
+            if (isFinal(rec)) {
+              toast(`Casa salva como ${STATUS_META[rec.status].short}.`);
+              if (state.mainMap && Number.isFinite(rec.lat) && Number.isFinite(rec.lng)) {
+                state.mainMap.setCenter({ lat: rec.lat, lng: rec.lng });
+              }
+            } else {
+              toast('Questionário salvo como rascunho.');
+            }
+          }
+        });
+
+        // List filters
+        $('list-search').addEventListener('input', (e) => {
+          state.search = e.target.value;
+          renderList();
+        });
+        document.querySelectorAll('#list-filters .filter-pill').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.querySelectorAll('#list-filters .filter-pill').forEach(b => b.classList.remove('active'));
+            btn.classList.add('active');
+            state.filter = btn.dataset.filter;
+            renderList();
+          });
+        });
+
+        // Detail modal
+        $('btn-close-detail').addEventListener('click', closeDetail);
+        $('modal-detail').addEventListener('click', (e) => {
+          if (e.target === $('modal-detail')) closeDetail();
+        });
+        $('btn-detail-edit').addEventListener('click', () => {
+          if (state.detailId) editHouse(state.detailId);
+        });
+        $('btn-detail-map').addEventListener('click', () => {
+          const r = state.records.find(x => x.id === state.detailId);
+          closeDetail();
+          if (r && state.mainMap && Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
+            switchView('map');
+            state.mainMap.setCenter({ lat: r.lat, lng: r.lng });
+            state.mainMap.setZoom(19);
+          }
+        });
+        $('btn-detail-delete').addEventListener('click', async () => {
+          const r = state.records.find(x => x.id === state.detailId);
+          if (!r) return;
+          if (!confirm(`Excluir "${r.nome || r.id}" permanentemente?`)) return;
+          state.records = state.records.filter(x => x.id !== r.id);
+          await saveRecords();
+          closeDetail();
+          renderList();
+          toast('Casa excluída.');
+        });
+
+        // Export & Import
+        $('btn-export-shp').addEventListener('click', exportSHP);
+        $('btn-export-json').addEventListener('click', exportJSON);
+        $('btn-export-csv').addEventListener('click', exportCSV);
+        $('btn-import-json').addEventListener('click', () => $('import-json-input').click());
+        $('import-json-input').addEventListener('change', (e) => {
+          const file = e.target.files?.[0];
+          if (file) importJSONFile(file);
+          e.target.value = '';
+        });
+
+        // Optional GeoJSON layer
+        $('btn-load-geojson').addEventListener('click', () => $('import-geojson-input').click());
+        $('import-geojson-input').addEventListener('change', async (e) => {
+          const file = e.target.files?.[0];
+          if (!file) return;
+          try {
+            const data = JSON.parse(await file.text());
+            state.bgGeoJsonData = data;
+            await db.set(STORAGE_KEYS.geojson, data);
+            updateGeoJsonStatus();
+            applyBgGeoJsonLayer();
+            toast('Camada GeoJSON carregada no mapa.');
+          } catch (_) {
+            toast('Arquivo GeoJSON inválido.');
+          }
+          e.target.value = '';
+        });
+        $('btn-clear-geojson').addEventListener('click', async () => {
+          state.bgGeoJsonData = null;
+          await db.set(STORAGE_KEYS.geojson, null);
+          updateGeoJsonStatus();
+          applyBgGeoJsonLayer();
+          toast('Camada GeoJSON removida.');
+        });
+
+        // Settings modal
+        const openSettings = () => {
+          $('input-api-key').value = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+          $('input-default-center').value = localStorage.getItem(STORAGE_KEYS.center) || '';
+          $('modal-settings').classList.add('open');
+        };
+        $('btn-open-settings').addEventListener('click', openSettings);
+        $('btn-fallback-key').addEventListener('click', openSettings);
+        $('btn-close-settings').addEventListener('click', () => $('modal-settings').classList.remove('open'));
+        $('modal-settings').addEventListener('click', (e) => {
+          if (e.target === $('modal-settings')) $('modal-settings').classList.remove('open');
+        });
+        $('btn-clear-api-key').addEventListener('click', () => {
+          localStorage.removeItem(STORAGE_KEYS.apiKey);
+          $('input-api-key').value = '';
+          toast('Chave removida deste aparelho.');
+        });
+        $('btn-save-settings').addEventListener('click', () => {
+          const key = $('input-api-key').value.trim();
+          const center = $('input-default-center').value.trim();
+          if (key) localStorage.setItem(STORAGE_KEYS.apiKey, key);
+          else localStorage.removeItem(STORAGE_KEYS.apiKey);
+          if (center) localStorage.setItem(STORAGE_KEYS.center, center);
+          else localStorage.removeItem(STORAGE_KEYS.center);
+          $('modal-settings').classList.remove('open');
+          state.mainMap = null;
+          state.gmapsLoaded = false;
+          loadGoogleMaps();
+          toast('Configurações salvas.');
+        });
+      }
+
+      // Register Service Worker for offline shell caching
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js').catch(() => {});
+        });
+      }
+
+      // Boot
+      updateNetworkUI();
+      bindGlobalEvents();
+      loadData().then(() => {
+        loadGoogleMaps();
+      });
+    })();
+  </script>
+</body>
+</html>

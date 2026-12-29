@@ -1,20 +1,17 @@
 # Questionário Habitacional · App de Campo
 
-Aplicativo em um único `index.html` (com `sw.js` para uso offline) para aplicação do questionário de programa de necessidades em campo, criação de pontos coloridos sobre o satélite do Google e exportação em Shapefile (`.zip` UTF-8), JSON e CSV.
+Aplicativo em um único `index.html` (com `sw.js` para uso offline) para aplicação do questionário de programa de necessidades em campo, criação de pontos coloridos sobre imagem de satélite e exportação em Shapefile (`.zip` UTF-8), JSON e CSV.
+
+**Não precisa de chave de API nem Google Cloud.** O mapa usa **Leaflet** com camadas de satélite (Google Híbrido, Google Satélite e Esri World Imagery).
 
 ## Arquivos
-- `index.html`: interface, questionário completo, mapa em satélite (Google Maps JavaScript API), armazenamento local (`localForage`/IndexedDB), exportador de Shapefile (WGS 84 + `.cpg` UTF-8), backup/importação JSON e camada GeoJSON opcional.
-- `sw.js`: service worker para manter o app acessível sem internet (não armazena imagens de satélite do Google).
+- `index.html`: interface, questionário completo, mapa em satélite (Leaflet), armazenamento local (`localForage`/IndexedDB), exportador de Shapefile (WGS 84 + `.cpg` UTF-8), backup/importação JSON e camada GeoJSON opcional.
+- `sw.js`: service worker para manter o app acessível sem internet (não armazena imagens de satélite).
 
 ## Como publicar no GitHub Pages
 1. No repositório, acesse **Settings → Pages**.
 2. Em **Source**, selecione **Deploy from a branch**, branch `main` e pasta `/ (root)`.
 3. Salve e aguarde o link HTTPS ser gerado (o GPS do navegador exige HTTPS).
-
-## Configuração da chave do Google Maps
-1. Crie uma chave da **Maps JavaScript API** no Google Cloud Console (com conta de faturamento ativa; confira a cota gratuita vigente).
-2. **Restrinja a chave** pelo referrer HTTP ao endereço do seu GitHub Pages (ex.: `https://yurinegromonte182.github.io/Questionario-Necessidades-/*`).
-3. Abra o app no celular, toque no ícone de engrenagem (⚙️) e cole a chave. Ela fica salva apenas no aparelho.
 
 ## Cores e simbologia no QGIS
 | Resposta final | Cor no app | Valor no campo `STATUS` |

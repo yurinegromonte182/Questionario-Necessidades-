@@ -8,6 +8,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <title>Questionário Habitacional · Campo</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f172a'/%3E%3Cpath d='M32 14L12 31h6v18h10V37h8v12h10V31h6L32 14z' fill='%2322c55e'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
   <style>
     :root {
       --bg: #f8fafc;
@@ -153,6 +154,12 @@
       width: 100%;
       height: 100%;
       background: #1e293b;
+      z-index: 1;
+    }
+
+    .leaflet-control-attribution {
+      font-size: 9px !important;
+      background: rgba(255,255,255,0.75) !important;
     }
 
     .map-fallback {
@@ -167,6 +174,7 @@
       background: linear-gradient(180deg, #0f172a 0%, #1e293b 100%);
       color: #f8fafc;
       gap: 14px;
+      z-index: 4;
     }
 
     .map-fallback.hidden {
@@ -898,8 +906,7 @@
         <div id="map-canvas"></div>
         <div class="map-fallback hidden" id="map-fallback">
           <h2>Satélite indisponível</h2>
-          <p id="map-fallback-msg">Configure a chave da API do Google Maps para ver o mapa em satélite. Você ainda pode cadastrar casas e capturar o GPS offline.</p>
-          <button class="btn btn-primary btn-sm" id="btn-fallback-key">Configurar chave do Google Maps</button>
+          <p id="map-fallback-msg">Sem conexão com a internet. Você ainda pode cadastrar casas e capturar o GPS offline.</p>
         </div>
 
         <div class="map-legend" id="map-legend">
@@ -1075,11 +1082,12 @@
       </div>
       <div class="modal-body">
         <div class="field">
-          <label class="field-label" for="input-api-key">Chave da API do Google Maps</label>
-          <p class="field-hint">
-            Salva apenas neste aparelho (não é enviada para o GitHub). Restrinja a chave no Google Cloud ao endereço do seu site publicado.
-          </p>
-          <input type="text" id="input-api-key" placeholder="AIza..." autocomplete="off" />
+          <label class="field-label" for="input-tile-source">Fonte das imagens de satélite</label>
+          <select id="input-tile-source">
+            <option value="google_hybrid">Google Híbrido (satélite + nomes de ruas)</option>
+            <option value="google_sat">Google Satélite (puro)</option>
+            <option value="esri_sat">Esri World Imagery (satélite alternativo)</option>
+          </select>
         </div>
         <div class="field">
           <label class="field-label" for="input-default-center">Centro inicial do mapa (lat, lng)</label>
@@ -1087,12 +1095,11 @@
           <input type="text" id="input-default-center" placeholder="-6.7592, -38.2316" />
         </div>
         <div class="alert">
-          O GPS e o questionário funcionam mesmo sem internet ou sem chave do mapa. Quando a conexão voltar, o satélite e os pontos aparecem normalmente.
+          Não precisa de chave de API nem Google Cloud. O GPS e o questionário funcionam mesmo sem internet; quando a conexão voltar, o satélite e os pontos aparecem normalmente.
         </div>
       </div>
       <div class="modal-footer">
-        <button class="btn btn-secondary btn-sm" id="btn-clear-api-key">Limpar chave</button>
-        <button class="btn btn-primary btn-sm" style="flex:1;" id="btn-save-settings">Salvar e recarregar mapa</button>
+        <button class="btn btn-primary btn-sm" style="flex:1;" id="btn-save-settings">Salvar e atualizar mapa</button>
       </div>
     </div>
   </div>
@@ -1100,6 +1107,7 @@
   <div class="toast" id="toast"></div>
 
   <!-- Libraries via CDN -->
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/localforage@1.10.0/dist/localforage.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
 
@@ -1107,15 +1115,34 @@
     (() => {
       'use strict';
 
-      // Optional: you can hardcode a restricted API key here for your published site.
-      const DEFAULT_GOOGLE_MAPS_API_KEY = '';
       const DEFAULT_CENTER = { lat: -6.7592, lng: -38.2316 }; // Sousa - PB fallback
 
       const STORAGE_KEYS = {
         records: 'qh_records_v1',
-        apiKey: 'qh_gmaps_api_key',
+        tileSource: 'qh_tile_source',
         center: 'qh_default_center',
         geojson: 'qh_bg_geojson'
+      };
+
+      const TILE_LAYERS = {
+        google_hybrid: {
+          label: 'Híbrido',
+          url: 'https://mt{s}.google.com/vt/lyrs=y&x={x}&y={y}&z={z}',
+          subdomains: ['0', '1', '2', '3'],
+          attribution: '© Google'
+        },
+        google_sat: {
+          label: 'Satélite',
+          url: 'https://mt{s}.google.com/vt/lyrs=s&x={x}&y={y}&z={z}',
+          subdomains: ['0', '1', '2', '3'],
+          attribution: '© Google'
+        },
+        esri_sat: {
+          label: 'Esri',
+          url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+          subdomains: [],
+          attribution: '© Esri'
+        }
       };
 
       const STATUS_META = {
@@ -1144,14 +1171,14 @@
         editing: null,
         quizStep: 0,
         detailId: null,
-        mapType: 'hybrid',
-        gmapsLoaded: false,
-        gmapsLoading: false,
+        tileSource: localStorage.getItem(STORAGE_KEYS.tileSource) || 'google_hybrid',
         mainMap: null,
+        mainTileLayer: null,
         mainMarkers: [],
         bgGeoJsonData: null,
         bgDataLayer: null,
         pickerMap: null,
+        pickerTileLayer: null,
         pickerMarker: null,
         saveTimer: null
       };
@@ -1235,8 +1262,17 @@
         el._t = setTimeout(() => el.classList.remove('show'), ms);
       }
 
-      function getApiKey() {
-        return (localStorage.getItem(STORAGE_KEYS.apiKey) || DEFAULT_GOOGLE_MAPS_API_KEY || '').trim();
+      function getTileSource() {
+        return TILE_LAYERS[state.tileSource] ? state.tileSource : 'google_hybrid';
+      }
+
+      function createTileLayer(sourceKey) {
+        const cfg = TILE_LAYERS[sourceKey] || TILE_LAYERS.google_hybrid;
+        return L.tileLayer(cfg.url, {
+          subdomains: cfg.subdomains,
+          maxZoom: 21,
+          attribution: cfg.attribution
+        });
       }
 
       function getDefaultCenter() {
@@ -1347,7 +1383,10 @@
       }
       window.addEventListener('online', () => {
         updateNetworkUI();
-        if (!state.gmapsLoaded && getApiKey()) loadGoogleMaps();
+        hideMapFallback();
+        if (window.L) {
+          initMainMap();
+        }
         toast('Conexão restaurada.');
       });
       window.addEventListener('offline', () => {
@@ -1435,56 +1474,38 @@
         $('topbar-heading').textContent = titles[name] || 'Questionário';
 
         if (name === 'list') renderList();
-        if (name === 'map' && state.mainMap && window.google?.maps) {
+        if (name === 'map' && state.mainMap) {
           setTimeout(() => {
-            google.maps.event.trigger(state.mainMap, 'resize');
+            state.mainMap.invalidateSize();
             renderMapMarkers();
           }, 80);
         }
       }
 
-      // Google Maps Loader
-      function loadGoogleMaps() {
-        const key = getApiKey();
-        if (!key) {
-          showMapFallback('Configure a chave da API do Google Maps para ver o mapa em satélite. Você ainda pode cadastrar casas e capturar o GPS.');
+      // Leaflet Map (no API key required)
+      function initMainMap() {
+        if (!window.L) {
+          showMapFallback('Não foi possível carregar a biblioteca do mapa. Você ainda pode cadastrar casas e capturar o GPS.');
           return;
         }
-        if (!navigator.onLine) {
-          showMapFallback('Sem conexão com a internet. O satélite do Google volta a carregar quando a conexão retornar, mas o GPS e o questionário funcionam normalmente.');
-          return;
+        hideMapFallback();
+        const center = getDefaultCenter();
+        const src = getTileSource();
+        $('btn-toggle-maptype').textContent = TILE_LAYERS[src].label;
+
+        if (!state.mainMap) {
+          state.mainMap = L.map('map-canvas', {
+            center: [center.lat, center.lng],
+            zoom: 17,
+            zoomControl: false
+          });
         }
-        if (state.gmapsLoaded && window.google?.maps) {
-          hideMapFallback();
-          initMainMap();
-          return;
+        if (state.mainTileLayer) {
+          state.mainMap.removeLayer(state.mainTileLayer);
         }
-        if (state.gmapsLoading) return;
-        state.gmapsLoading = true;
-
-        window.__onGoogleMapsReady = () => {
-          state.gmapsLoading = false;
-          state.gmapsLoaded = true;
-          hideMapFallback();
-          initMainMap();
-          if (state.activeView === 'quiz' && state.quizStep === 0) {
-            renderPickerMap();
-          }
-        };
-
-        const old = document.getElementById('gmaps-script');
-        if (old) old.remove();
-
-        const script = document.createElement('script');
-        script.id = 'gmaps-script';
-        script.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&callback=__onGoogleMapsReady&loading=async`;
-        script.async = true;
-        script.defer = true;
-        script.onerror = () => {
-          state.gmapsLoading = false;
-          showMapFallback('Não foi possível carregar o Google Maps. Verifique sua conexão e a restrição da chave de API.');
-        };
-        document.head.appendChild(script);
+        state.mainTileLayer = createTileLayer(src).addTo(state.mainMap);
+        applyBgGeoJsonLayer();
+        renderMapMarkers();
       }
 
       function showMapFallback(msg) {
@@ -1496,89 +1517,59 @@
         $('map-fallback').classList.add('hidden');
       }
 
-      function makeMarkerIcon(color) {
-        return {
-          path: google.maps.SymbolPath.CIRCLE,
-          fillColor: color,
-          fillOpacity: 1,
-          strokeColor: '#ffffff',
-          strokeWeight: 2.5,
-          scale: 9
-        };
-      }
-
-      function initMainMap() {
-        if (!window.google?.maps) return;
-        const center = getDefaultCenter();
-        if (!state.mainMap) {
-          state.mainMap = new google.maps.Map($('map-canvas'), {
-            center,
-            zoom: 17,
-            mapTypeId: state.mapType,
-            mapTypeControl: false,
-            streetViewControl: false,
-            fullscreenControl: false,
-            rotateControl: false,
-            gestureHandling: 'greedy'
-          });
-        } else {
-          state.mainMap.setMapTypeId(state.mapType);
-        }
-        applyBgGeoJsonLayer();
-        renderMapMarkers();
-      }
-
       function renderMapMarkers() {
-        if (!state.mainMap || !window.google?.maps) return;
-        state.mainMarkers.forEach(m => m.setMap(null));
+        if (!state.mainMap || !window.L) return;
+        state.mainMarkers.forEach(m => state.mainMap.removeLayer(m));
         state.mainMarkers = [];
 
         const finals = state.records.filter(r => isFinal(r) && Number.isFinite(r.lat) && Number.isFinite(r.lng));
         for (const rec of finals) {
           const meta = STATUS_META[rec.status];
-          const marker = new google.maps.Marker({
-            position: { lat: rec.lat, lng: rec.lng },
-            map: state.mainMap,
-            title: rec.nome || rec.endereco || rec.id,
-            icon: makeMarkerIcon(meta.color)
-          });
-          marker.addListener('click', () => openDetail(rec.id));
+          const marker = L.circleMarker([rec.lat, rec.lng], {
+            radius: 9,
+            fillColor: meta.color,
+            fillOpacity: 1,
+            color: '#ffffff',
+            weight: 2.5
+          }).addTo(state.mainMap);
+          marker.bindTooltip(rec.nome || rec.endereco || rec.id, { direction: 'top' });
+          marker.on('click', () => openDetail(rec.id));
           state.mainMarkers.push(marker);
         }
       }
 
       function applyBgGeoJsonLayer() {
-        if (!state.mainMap || !window.google?.maps) return;
+        if (!state.mainMap || !window.L) return;
         if (state.bgDataLayer) {
-          state.bgDataLayer.setMap(null);
+          state.mainMap.removeLayer(state.bgDataLayer);
           state.bgDataLayer = null;
         }
         if (!state.bgGeoJsonData) return;
         try {
-          const layer = new google.maps.Data({ map: state.mainMap });
-          layer.addGeoJson(state.bgGeoJsonData);
-          layer.setStyle({
-            fillColor: '#38bdf8',
-            fillOpacity: 0.14,
-            strokeColor: '#38bdf8',
-            strokeWeight: 1.5
-          });
-          layer.addListener('click', (e) => {
-            const f = e.feature;
-            const props = {};
-            f.forEachProperty((val, key) => { props[key] = val; });
-            const houseId = props.id || props.ID || props.fid || props.FID || '';
-            const comunidade = props.comunidade || props.COMUNIDADE || props.bairro || props.BAIRRO || props.nome || '';
-            const latLng = e.latLng;
-            if (confirm(`Iniciar questionário vinculado a esta casa${comunidade ? ` (${comunidade})` : ''}?`)) {
-              startNewHouse({
-                lat: latLng.lat(),
-                lng: latLng.lng(),
-                linkedHouseId: String(houseId),
-                comunidade: String(comunidade)
+          const layer = L.geoJSON(state.bgGeoJsonData, {
+            style: {
+              color: '#38bdf8',
+              weight: 1.5,
+              fillColor: '#38bdf8',
+              fillOpacity: 0.14
+            },
+            onEachFeature: (feature, lyr) => {
+              lyr.on('click', (e) => {
+                const props = feature.properties || {};
+                const houseId = props.id || props.ID || props.fid || props.FID || '';
+                const comunidade = props.comunidade || props.COMUNIDADE || props.bairro || props.BAIRRO || props.nome || '';
+                const latlng = e.latlng;
+                if (confirm(`Iniciar questionário vinculado a esta casa${comunidade ? ` (${comunidade})` : ''}?`)) {
+                  startNewHouse({
+                    lat: latlng.lat,
+                    lng: latlng.lng,
+                    linkedHouseId: String(houseId),
+                    comunidade: String(comunidade)
+                  });
+                }
               });
             }
-          });
+          }).addTo(state.mainMap);
           state.bgDataLayer = layer;
         } catch (err) {
           console.error('GeoJSON error:', err);
@@ -1677,12 +1668,12 @@
 
       function renderStepLocation(rec) {
         const hasCoords = Number.isFinite(rec.lat) && Number.isFinite(rec.lng);
-        const canMap = state.gmapsLoaded && window.google?.maps && navigator.onLine;
+        const canMap = Boolean(window.L) && navigator.onLine;
         return `
           <div class="card">
             <h3>Localização da casa</h3>
             <p class="field-hint" style="margin-bottom:10px;">
-              Capture o GPS e arraste o marcador até o telhado correto. Sem internet, você pode salvar apenas a coordenada do GPS.
+              Capture o GPS e arraste o marcador (ou toque no mapa) até o telhado correto. Sem internet, você pode salvar apenas a coordenada do GPS.
             </p>
             <div style="display:flex;gap:8px;margin-bottom:10px;">
               <button type="button" class="btn btn-primary btn-sm" style="flex:1;" id="btn-capture-gps">📍 Capturar GPS</button>
@@ -1690,7 +1681,7 @@
             ${canMap
               ? '<div id="picker-map"></div>'
               : `<div class="picker-map-offline">
-                   <strong>Mapa offline ou sem chave</strong>
+                   <strong>Mapa offline</strong>
                    <span>Use o botão "Capturar GPS" acima para gravar a coordenada agora. O ponto aparecerá no mapa quando a conexão voltar.</span>
                  </div>`
             }
@@ -1714,28 +1705,23 @@
 
       function renderPickerMap() {
         const container = $('picker-map');
-        if (!container || !window.google?.maps) return;
+        if (!container || !window.L) return;
+        if (state.pickerMap) {
+          state.pickerMap.remove();
+          state.pickerMap = null;
+        }
         const rec = state.editing;
         const pos = (Number.isFinite(rec.lat) && Number.isFinite(rec.lng))
-          ? { lat: rec.lat, lng: rec.lng }
-          : getDefaultCenter();
+          ? [rec.lat, rec.lng]
+          : [getDefaultCenter().lat, getDefaultCenter().lng];
 
-        state.pickerMap = new google.maps.Map(container, {
+        state.pickerMap = L.map(container, {
           center: pos,
           zoom: 19,
-          mapTypeId: state.mapType,
-          mapTypeControl: false,
-          streetViewControl: false,
-          fullscreenControl: false,
-          gestureHandling: 'greedy'
+          zoomControl: true
         });
-
-        state.pickerMarker = new google.maps.Marker({
-          position: pos,
-          map: state.pickerMap,
-          draggable: true,
-          title: 'Arraste até o telhado da casa'
-        });
+        state.pickerTileLayer = createTileLayer(getTileSource()).addTo(state.pickerMap);
+        state.pickerMarker = L.marker(pos, { draggable: true }).addTo(state.pickerMap);
 
         const updatePos = (lat, lng) => {
           state.editing.lat = lat;
@@ -1745,15 +1731,17 @@
           upsertEditingRecord(true);
         };
 
-        state.pickerMarker.addListener('dragend', () => {
-          const p = state.pickerMarker.getPosition();
-          updatePos(p.lat(), p.lng());
+        state.pickerMarker.on('dragend', () => {
+          const p = state.pickerMarker.getLatLng();
+          updatePos(p.lat, p.lng);
         });
 
-        state.pickerMap.addListener('click', (e) => {
-          state.pickerMarker.setPosition(e.latLng);
-          updatePos(e.latLng.lat(), e.latLng.lng());
+        state.pickerMap.on('click', (e) => {
+          state.pickerMarker.setLatLng(e.latlng);
+          updatePos(e.latlng.lat, e.latlng.lng);
         });
+
+        setTimeout(() => state.pickerMap && state.pickerMap.invalidateSize(), 120);
       }
 
       function captureGPS(onSuccess) {
@@ -2081,10 +2069,8 @@
               $('disp-lng').textContent = lng.toFixed(6);
               $('disp-acc').textContent = `Precisão do GPS: ±${Math.round(acc)} m`;
               if (state.pickerMap && state.pickerMarker) {
-                const pos = { lat, lng };
-                state.pickerMap.setCenter(pos);
-                state.pickerMap.setZoom(19);
-                state.pickerMarker.setPosition(pos);
+                state.pickerMap.setView([lat, lng], 19);
+                state.pickerMarker.setLatLng([lat, lng]);
               }
               save();
               toast(`GPS capturado (±${Math.round(acc)} m)`);
@@ -2584,16 +2570,18 @@
         $('btn-map-export').addEventListener('click', () => switchView('export'));
 
         $('btn-toggle-maptype').addEventListener('click', () => {
-          state.mapType = state.mapType === 'hybrid' ? 'satellite' : 'hybrid';
-          $('btn-toggle-maptype').textContent = state.mapType === 'hybrid' ? 'Híbrido' : 'Satélite';
-          if (state.mainMap) state.mainMap.setMapTypeId(state.mapType);
+          const order = ['google_hybrid', 'google_sat', 'esri_sat'];
+          const nextIdx = (order.indexOf(getTileSource()) + 1) % order.length;
+          state.tileSource = order[nextIdx];
+          localStorage.setItem(STORAGE_KEYS.tileSource, state.tileSource);
+          $('btn-toggle-maptype').textContent = TILE_LAYERS[state.tileSource].label;
+          initMainMap();
         });
 
         $('btn-my-location').addEventListener('click', () => {
           captureGPS((lat, lng, acc) => {
             if (state.mainMap) {
-              state.mainMap.setCenter({ lat, lng });
-              state.mainMap.setZoom(19);
+              state.mainMap.setView([lat, lng], 19);
             }
             toast(`GPS: ${lat.toFixed(5)}, ${lng.toFixed(5)} (±${Math.round(acc)} m)`);
           });
@@ -2624,7 +2612,7 @@
             if (isFinal(rec)) {
               toast(`Casa salva como ${STATUS_META[rec.status].short}.`);
               if (state.mainMap && Number.isFinite(rec.lat) && Number.isFinite(rec.lng)) {
-                state.mainMap.setCenter({ lat: rec.lat, lng: rec.lng });
+                state.mainMap.setView([rec.lat, rec.lng], 19);
               }
             } else {
               toast('Questionário salvo como rascunho.');
@@ -2659,8 +2647,7 @@
           closeDetail();
           if (r && state.mainMap && Number.isFinite(r.lat) && Number.isFinite(r.lng)) {
             switchView('map');
-            state.mainMap.setCenter({ lat: r.lat, lng: r.lng });
-            state.mainMap.setZoom(19);
+            state.mainMap.setView([r.lat, r.lng], 19);
           }
         });
         $('btn-detail-delete').addEventListener('click', async () => {
@@ -2712,32 +2699,31 @@
 
         // Settings modal
         const openSettings = () => {
-          $('input-api-key').value = localStorage.getItem(STORAGE_KEYS.apiKey) || '';
+          $('input-tile-source').value = getTileSource();
           $('input-default-center').value = localStorage.getItem(STORAGE_KEYS.center) || '';
           $('modal-settings').classList.add('open');
         };
         $('btn-open-settings').addEventListener('click', openSettings);
-        $('btn-fallback-key').addEventListener('click', openSettings);
         $('btn-close-settings').addEventListener('click', () => $('modal-settings').classList.remove('open'));
         $('modal-settings').addEventListener('click', (e) => {
           if (e.target === $('modal-settings')) $('modal-settings').classList.remove('open');
         });
-        $('btn-clear-api-key').addEventListener('click', () => {
-          localStorage.removeItem(STORAGE_KEYS.apiKey);
-          $('input-api-key').value = '';
-          toast('Chave removida deste aparelho.');
-        });
         $('btn-save-settings').addEventListener('click', () => {
-          const key = $('input-api-key').value.trim();
+          const src = $('input-tile-source').value;
           const center = $('input-default-center').value.trim();
-          if (key) localStorage.setItem(STORAGE_KEYS.apiKey, key);
-          else localStorage.removeItem(STORAGE_KEYS.apiKey);
-          if (center) localStorage.setItem(STORAGE_KEYS.center, center);
-          else localStorage.removeItem(STORAGE_KEYS.center);
+          state.tileSource = src;
+          localStorage.setItem(STORAGE_KEYS.tileSource, src);
+          if (center) {
+            localStorage.setItem(STORAGE_KEYS.center, center);
+            const [lat, lng] = center.split(',').map(v => parseFloat(v.trim()));
+            if (state.mainMap && Number.isFinite(lat) && Number.isFinite(lng)) {
+              state.mainMap.setView([lat, lng], 17);
+            }
+          } else {
+            localStorage.removeItem(STORAGE_KEYS.center);
+          }
           $('modal-settings').classList.remove('open');
-          state.mainMap = null;
-          state.gmapsLoaded = false;
-          loadGoogleMaps();
+          initMainMap();
           toast('Configurações salvas.');
         });
       }
@@ -2753,7 +2739,7 @@
       updateNetworkUI();
       bindGlobalEvents();
       loadData().then(() => {
-        loadGoogleMaps();
+        initMainMap();
       });
     })();
   </script>
